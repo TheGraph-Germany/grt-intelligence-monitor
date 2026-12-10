@@ -42,11 +42,11 @@ def probe(test):
         valid=[r for r in rows if isinstance(r,dict) and any(k in r and r[k] not in (None,"",[]) for k in fields)]
         if venue=="okx" and metric!="orderbook":
             valid=[r for r in valid if r.get("instId")=="GRT-USDT-SWAP"]
-        out.update(status="data_present" if valid else "empty_or_unexpected",records=len(valid),sample=valid[:2])
+        out.update(status="data_present" if valid else "empty_or_unexpected",records=len(valid),sample=valid if venue=="okx" else valid[:2])
         if venue=="okx":
             out["units"]={"instrument":"contract specification; ctValCcy determines denomination","open_interest":"oi: contracts; oiCcy: base currency; oiUsd: USD","funding":"fraction per funding interval, not percent","orderbook":"price: USDT; size: contracts"}[metric]
         if metric=="funding":
-            out["sample_only"]=True
+            out["sample_only"]=venue!="okx"
         times=[]
         for r in valid:
             for k in ("timestamp","fundingTime","time","ts","T"):
@@ -64,9 +64,73 @@ def probe(test):
     out["latency_ms"]=round((time.monotonic()-start)*1000)
     return out
 
+
+def validate_okx(results, now):
+    from decimal import Decimal
+    rows = {r["metric"]: r for r in results if r["venue"] == "okx"}
+    def number(x, positive=False):
+        n = Decimal(str(x))
+        if not n.is_finite() or (positive and n <= 0):
+            raise ValueError("invalid numeric value")
+        return n
+    def require(condition, message):
+        if not condition:
+            raise ValueError(message)
+    def fresh(value, max_age):
+        t = datetime.fromtimestamp(int(value)/1000, timezone.utc)
+        require(-5 <= (now-t).total_seconds() <= max_age, "timestamp outside tolerance")
+    def data(metric):
+        return rows[metric]["sample"][0]
+    factor = None
+    for metric in ("instrument", "open_interest", "funding", "orderbook"):
+        r = rows[metric]
+        if r["status"] != "data_present":
+            continue
+        try:
+            s = data(metric)
+            if metric == "instrument":
+                require(s["instId"] == "GRT-USDT-SWAP" and s["ctValCcy"] == "GRT" and s["ctType"] == "linear" and s["settleCcy"] == "USDT" and s["state"] == "live", "unexpected contract")
+                require(number(s["ctMult"]) == 1, "unsupported multiplier")
+                factor = number(s["ctVal"], True)
+                r["grt_per_contract"] = str(factor)
+            elif metric == "open_interest":
+                require(factor is not None, "contract metadata unavailable")
+                require(s["instId"] == "GRT-USDT-SWAP", "wrong instrument")
+                require(number(s["oi"]) >= 0 and number(s["oiUsd"]) >= 0 and number(s["oi"])*factor == number(s["oiCcy"]), "OI unit mismatch")
+                fresh(s["ts"], 120)
+            elif metric == "funding":
+                times = []
+                for item in r["sample"]:
+                    require(item["instId"] == "GRT-USDT-SWAP", "wrong instrument")
+                    number(item["fundingRate"])
+                    t = int(item["fundingTime"])
+                    require(0 < t <= int(now.timestamp()*1000), "invalid funding timestamp")
+                    times.append(t)
+                require(len(set(times)) == len(times), "duplicate funding timestamp")
+                fresh(max(times), 86400)
+                require(len(times) == r["records"], "incomplete retained funding records")
+            else:
+                require(factor is not None, "contract metadata unavailable")
+                fresh(s["ts"], 120)
+                sides = {}
+                for side in ("bids", "asks"):
+                    levels = [(number(x[0], True), number(x[1], True)) for x in s[side]]
+                    require(bool(levels), "empty book side")
+                    prices = [p for p,q in levels]
+                    require(len(set(prices)) == len(prices) and prices == sorted(prices, reverse=side=="bids"), "unordered or duplicate prices")
+                    sides[side] = levels
+                require(sides["bids"][0][0] < sides["asks"][0][0], "crossed book")
+                r["grt_per_contract"] = str(factor)
+            r["status"] = "validated"
+        except (ValueError, KeyError, TypeError, ArithmeticError, IndexError, OverflowError) as e:
+            r["status"] = "validation_failed"
+            r["validation_error"] = str(e)
+
+
 if __name__=="__main__":
     with concurrent.futures.ThreadPoolExecutor(max_workers=3) as pool:
         results=list(pool.map(probe,TESTS))
-    report={"schema_version":1,"symbol":"GRT","generated_at":datetime.now(timezone.utc).isoformat(),"results":results,"limitations":"Public unauthenticated probes only; data_present is not proof of completeness or free long-term access. No liquidation heatmap is measured."}
+    validate_okx(results, datetime.now(timezone.utc))
+    report={"schema_version":2,"symbol":"GRT","generated_at":datetime.now(timezone.utc).isoformat(),"results":results,"limitations":"Public unauthenticated probes only; data_present is not proof of completeness or free long-term access. No liquidation heatmap is measured."}
     Path("api-probe-report.json").write_text(json.dumps(report,indent=2),encoding="utf-8")
     print(json.dumps(report,indent=2))
