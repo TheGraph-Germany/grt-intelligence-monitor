@@ -18,3 +18,6 @@ Jede Quelle liefert überprüfbare GRT-Daten oder einen dokumentierten Fehler. H
 
 ## Betrieb
 `python3 tools/api_probe.py` erzeugt `api-probe-report.json`. GitHub Actions führt die Diagnose bei relevanten Pull Requests aus. Der Workflow ist kein Dauercollector. Datenpräsenz ist noch keine vollständige Qualitätsvalidierung.
+
+## Testprotokoll 2026-12-10 – Run 48552838750
+Joblogs und ZIP-Bericht 16407699391 geprüft. 3/11 Datenantworten: OKX OI, Funding, Orderbuch. Binance 5/5 HTTP 451; Bybit 3/3 HTTP 403. Keine Umgehung von Zugriffsbeschränkungen. OKX OI 3825853 Kontrakte, oiCcy 38258530, oiUsd 570817.2676; implizit 10 GRT/Kontrakt, noch durch Instrumentenmetadaten zu bestätigen. Funding 100 Datensätze, beobachtete Spanne 2026-11-07 08:00 bis 2026-12-10 08:00 UTC, nur zwei Rohdatensätze im Artefakt. Orderbuch Zeit 13:07:47.100 UTC, Bid 0.01492, Ask 0.01493 USDT. Keine vollständige Historie oder Heatmap. Nächster Test ergänzt OKX-Instrumentenmetadaten, Einheitenkennzeichnung und Fehlerklassen. V1 noch nicht abgenommen: numerische Validierung, Zeitstempelprüfung und Kontraktabgleich offen.
