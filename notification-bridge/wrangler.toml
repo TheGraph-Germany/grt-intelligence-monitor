@@ -6,4 +6,4 @@ preview_urls = false
 [[d1_databases]]
 binding = "DB"
 database_name = "grt-notifications-test"
-database_id = "REPLACE_WITH_TEST_D1_ID"
+database_id = "e6cc2932-dd5b-4f3c-891e-6e5983e68f0a"
