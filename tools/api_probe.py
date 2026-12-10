@@ -14,6 +14,7 @@ TESTS = [
  ("bybit","open_interest", Y+"/open-interest?category=linear&symbol=GRTUSDT&intervalTime=1h&limit=168"),
  ("bybit","funding", Y+"/funding/history?category=linear&symbol=GRTUSDT&limit=100"),
  ("bybit","orderbook", Y+"/orderbook?category=linear&symbol=GRTUSDT&limit=50"),
+ ("okx","instrument", O+"/public/instruments?instType=SWAP&instId=GRT-USDT-SWAP"),
  ("okx","open_interest", O+"/public/open-interest?instType=SWAP&instId=GRT-USDT-SWAP"),
  ("okx","funding", O+"/public/funding-rate-history?instId=GRT-USDT-SWAP&limit=100"),
  ("okx","orderbook", O+"/market/books?instId=GRT-USDT-SWAP&sz=50"),
@@ -37,9 +38,15 @@ def probe(test):
             if isinstance(raw,dict) and raw.get("code",0)<0: raise ValueError(str(raw.get("msg")))
             data=raw
         rows=data if isinstance(data,list) else [data] if isinstance(data,dict) else []
-        fields={"open_interest":["openInterest","oi"],"oi_history":["sumOpenInterest"],"funding":["fundingRate"],"long_short":["longShortRatio"],"orderbook":["bids","b"]}[metric]
+        fields={"instrument":["ctVal"],"open_interest":["openInterest","oi"],"oi_history":["sumOpenInterest"],"funding":["fundingRate"],"long_short":["longShortRatio"],"orderbook":["bids","b"]}[metric]
         valid=[r for r in rows if isinstance(r,dict) and any(k in r and r[k] not in (None,"",[]) for k in fields)]
+        if venue=="okx" and metric!="orderbook":
+            valid=[r for r in valid if r.get("instId")=="GRT-USDT-SWAP"]
         out.update(status="data_present" if valid else "empty_or_unexpected",records=len(valid),sample=valid[:2])
+        if venue=="okx":
+            out["units"]={"instrument":"contract specification; ctValCcy determines denomination","open_interest":"oi: contracts; oiCcy: base currency; oiUsd: USD","funding":"fraction per funding interval, not percent","orderbook":"price: USDT; size: contracts"}[metric]
+        if metric=="funding":
+            out["sample_only"]=True
         times=[]
         for r in valid:
             for k in ("timestamp","fundingTime","time","ts","T"):
@@ -51,7 +58,7 @@ def probe(test):
             out["observed_from"]=datetime.fromtimestamp(min(times)/1000,timezone.utc).isoformat()
             out["observed_to"]=datetime.fromtimestamp(max(times)/1000,timezone.utc).isoformat()
     except urllib.error.HTTPError as e:
-        out.update(status="http_error",http_status=e.code,error=str(e))
+        out.update(status="http_error",http_status=e.code,error=str(e),access_class={451:"legal_restriction_response",403:"forbidden",429:"rate_limit"}.get(e.code,"other_http_error"))
     except Exception as e:
         out.update(status="error",error=str(e))
     out["latency_ms"]=round((time.monotonic()-start)*1000)
