@@ -1,0 +1,9 @@
+name = "grt-notification-bridge-test"
+main = "src/worker.js"
+compatibility_date = "2026-12-01"
+workers_dev = true
+preview_urls = false
+[[d1_databases]]
+binding = "DB"
+database_name = "grt-notifications-test"
+database_id = "REPLACE_WITH_TEST_D1_ID"
