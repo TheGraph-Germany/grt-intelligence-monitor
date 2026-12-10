@@ -1,0 +1,20 @@
+name: GRT Historical Data Probe
+on:
+  push:
+    branches: [grt-api-tester-v1]
+    paths: ['tools/historical_probe.py', '.github/workflows/grt-historical-probe.yml']
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 -m py_compile tools/historical_probe.py
+      - run: python3 tools/historical_probe.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: grt-historical-probe-report
+          path: historical-probe-report.json
+          retention-days: 7
