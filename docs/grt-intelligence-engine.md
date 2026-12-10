@@ -5,7 +5,7 @@ Kostenlose, reproduzierbare GRT-Marktdaten als Grundlage für technische und fun
 
 ## Meilensteine
 - [x] Öffentliche API-Probes für Binance, Bybit und OKX implementiert.
-- [ ] CI-Live-Test und Prüfung der Antwortschemas, Zeitstempel, GRT-Instrumente und Einheiten.
+- [x] CI-Live-Test und Prüfung der Antwortschemas, Zeitstempel, GRT-Instrumente und Einheiten (OKX; andere Anbieter mit dokumentiertem HTTP-Fehler).
 - [ ] Alternative Anbieter und historische Spot-/Futures-Daten prüfen.
 - [ ] Normalisiertes JSON-Archiv mit UTC-Zeitstempeln, Herkunft, Einheiten, Qualitätsstatus und Lücken.
 - [ ] Orderbuch-Heatmap aus zeitlich erfassten Snapshots; keine vollständige Live-Historie behaupten.
@@ -24,3 +24,6 @@ Joblogs und ZIP-Bericht 16407699391 geprüft. 3/11 Datenantworten: OKX OI, Fundi
 
 ## Testprotokoll 2026-12-10 – Runs 48561004284 und 48561035705
 Beide Joblogs und ZIP-Artefakte 16413001607 und 16412189753 geprüft. Je 4/12 Datenantworten; Binance 451 (5), Bybit 403 (3). OKX bestätigt ctVal=10 GRT, ctMult=1, linear, USDT settlement. Run 3: OI 3823855 Kontrakte = 38238550 GRT, 570136.7805 USD; 13:52:02.086 UTC. Book 50 Levels je Seite, Bid 0.01491, Ask 0.01492, 13:52:02.254 UTC. Funding weiterhin 100 gemeldet, nur 2 gespeichert. Schema 2 ergänzt numerische Prüfung, vollständige OKX-Funding-Stichprobe, Zeitgrenzen (120s Snapshot, 24h Funding, 5s Zukunftstoleranz Snapshot), OI-Kontraktabgleich und Book-Sortierung. Grenzen sind vorläufige Diagnoseparameter, keine Börsen-SLA. CI für neue Validierung ausstehend; V1 noch nicht abgenommen. Keine weiteren Anbieter vor Abschluss dieser Prüfung.
+
+## V1-Abnahme 2026-12-10 – Runs 48572991007 und 48573015377
+Joblogs und vollständige ZIP-Artefakte 16418132913 und 16418128002 geprüft. Beide CI erfolgreich; je 4/12 validiert (OKX), 5 Binance HTTP 451, 3 Bybit HTTP 403. Run 5 Schema 2, 14:52:02 UTC: GRT-USDT-SWAP linear, ctVal 10 GRT, ctMult 1, USDT settlement, live; OI 3834896 Kontrakte = 38348960 GRT, 569865.5456 USD; Zeit 14:52:02.053 UTC. Orderbuch 14:52:02.259 UTC, 50 Levels je Seite, Bid 0.01485 (313 Kontrakte), Ask 0.01487 (420 Kontrakte). Funding 100 vollständig gespeicherte eindeutige Datensätze, 99 Intervalle à 8h, 2026-11-07 08:00 bis 2026-12-10 08:00 UTC; letzter Satz -0.0001847493049859 als Bruch. Snapshot-Zeitstempel unter 1s vor Berichtserstellung. ZIP SHA256 Run 5 stimmt mit GitHub-Metadaten überein. V1-Abnahmekriterium für Diagnose erfüllt: jede Quelle validierte Daten oder dokumentierter Fehler. Kein Nachweis der langfristigen Verfügbarkeit, keine vollständige Marktdeckung, keine Live-Heatmap; OKX-Orderbuch Instrument aus Anfrage-URL, nicht unabhängig im Antwortkörper bestätigt. Artefakte 7 Tage verfügbar. Entwicklungsstopp vor V1.1; nächste Freigabe: alternative öffentliche Quellen, historische Spot-/Futures-Daten und normalisiertes Archiv, kostenlose Kontingente prüfen. Kein Merge, keine Produktionsänderung.
