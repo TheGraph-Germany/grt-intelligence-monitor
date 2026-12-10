@@ -1,6 +1,11 @@
 name: GRT API Connection Tester
 on:
   workflow_dispatch:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'tools/api_probe.py'
+      - '.github/workflows/grt-api-probe.yml'
 permissions:
   contents: read
 jobs:
