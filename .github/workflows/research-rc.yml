@@ -1,20 +1,26 @@
 name: Build isolated V1.3 candidate
 on:
-  workflow_run:
-    workflows: ["Research browser validation"]
-    types: [completed]
+  push:
     branches: [grt-api-tester-v1]
+    paths: ['research-*', 'tests/research-browser.spec.js', 'sw.js', 'index.html', '.github/workflows/research-rc.yml']
 permissions:
   contents: read
 jobs:
   package:
-    if: github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_repository.full_name == github.repository
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ github.event.workflow_run.head_sha }}
           persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Browser gate
+        run: |
+          npm install --no-save @playwright/test@1.58.2
+          npx playwright install --with-deps chromium
+          python3 -m http.server 8765 > /tmp/grt-server.log 2>&1 &
+          npx playwright test tests/research-browser.spec.js tests/market-browser.spec.js --workers=1
       - name: Assemble candidate
         run: |
           node --test research-core.test.js research-hypotheses.test.js
