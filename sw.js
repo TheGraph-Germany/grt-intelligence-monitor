@@ -1,6 +1,16 @@
-const CACHE='grt-v1.2-dev-offline2';
-const ASSETS=['./','./index.html','./style.css','./app.js','./market-intelligence.html','./market-intelligence.js','./logo.webp','./manifest.json','./icon-gold-192.png','./icon-gold-512.png'];
+const CACHE='grt-v1.2-dev-offline3';
+const BASE=new URL(self.registration.scope);
+const url=p=>new URL(p,BASE).href;
+const ASSETS=['./','index.html','style.css','app.js','market-intelligence.html','market-intelligence.js','logo.webp','manifest.json','icon-gold-192.png','icon-gold-512.png'];
 const clean=async r=>r.redirected?new Response(await r.blob(),{status:r.status,statusText:r.statusText,headers:r.headers}):r;
-self.addEventListener('install',e=>e.waitUntil((async()=>{const c=await caches.open(CACHE);for(const p of ASSETS){const r=await fetch(p,{cache:'reload'});if(!r.ok)throw Error(p);await c.put(p,await clean(r));}await self.skipWaiting()})()));
+self.addEventListener('install',e=>e.waitUntil((async()=>{const c=await caches.open(CACHE);for(const p of ASSETS){const r=await fetch(url(p),{cache:'reload'});if(!r.ok)throw Error(p);await c.put(url(p),await clean(r));}await self.skipWaiting()})()));
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k.startsWith('grt-')&&k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim())));
-self.addEventListener('fetch',e=>{const u=new URL(e.request.url);if(e.request.method!=='GET'||u.origin!==location.origin)return;e.respondWith(fetch(e.request).catch(async()=>{const c=await caches.open(CACHE);let r=await c.match(e.request);if(!r&&e.request.mode==='navigate'){const base=new URL(self.registration.scope);if(u.pathname===new URL('market-intelligence',base).pathname||u.pathname===new URL('market-intelligence.html',base).pathname)r=await c.match('./market-intelligence.html');else if(u.pathname===base.pathname||u.pathname===new URL('index.html',base).pathname||u.pathname===new URL('index',base).pathname)r=await c.match('./index.html');}return r?clean(r):Response.error()}))});
+self.addEventListener('fetch',e=>{
+ const u=new URL(e.request.url);if(e.request.method!=='GET'||u.origin!==BASE.origin)return;
+ const route=['market-intelligence','market-intelligence.html'].some(p=>u.pathname===new URL(p,BASE).pathname)?'market-intelligence.html':['','index','index.html'].some(p=>u.pathname===new URL(p,BASE).pathname)?'index.html':null;
+ e.respondWith((async()=>{
+ const c=await caches.open(CACHE);
+ if(e.request.mode==='navigate'&&route){const cached=await c.match(url(route));if(cached)return cached;}
+ try{return await fetch(e.request)}catch{const cached=await c.match(e.request);return cached?clean(cached):Response.error()}
+ })());
+});
