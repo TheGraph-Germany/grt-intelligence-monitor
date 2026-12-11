@@ -1,0 +1,22 @@
+name: Market Intelligence validation
+on:
+  push:
+    branches: [grt-api-tester-v1]
+    paths: ['market-intelligence*', '.github/workflows/market-intelligence.yml']
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --check market-intelligence.js
+      - run: node --test market-intelligence.test.js
+      - name: Validate live historical archive import
+        run: |
+          python3 tools/historical_probe.py
+          python3 tools/historical_archive.py
+          node -e "const a=require('./historical-archive.json');const g=require('./market-intelligence.js').parseArchive(a);if(!g.size)process.exit(1);for(const [k,v] of g)console.log(k,v.length)"
