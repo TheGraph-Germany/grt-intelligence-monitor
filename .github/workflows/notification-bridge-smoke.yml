@@ -26,9 +26,13 @@ jobs:
                   with urllib.request.urlopen(urllib.request.Request(url, data=payload, headers=headers), timeout=25) as r:
                       return r.status, json.loads(r.read())
               except urllib.error.HTTPError as e:
-                  return e.code, {}
+                  raw = e.read(4096)
+                  try: body = json.loads(raw)
+                  except ValueError: body = {}
+                  print(f'HTTP {e.code}; JSON error={body.get("error") if body.get("error") in ("unauthorized","configuration","internal","validation") else "other"}; content-type={e.headers.get("Content-Type", "unknown")}')
+                  return e.code, body
           code, _ = call(False)
-          assert code == 401, f'Expected 401, got {code}'
+          assert code == 401 and _.get('error') == 'unauthorized', f'Worker authentication response not verified: HTTP {code}'
           print('Authentication rejection: PASS')
           code, result = call(True)
           assert code == 200 and result.get('status') == 'sent', f'Delivery not confirmed: HTTP {code}'
