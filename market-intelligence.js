@@ -25,9 +25,17 @@ function draw(){
  byId('point').max=Math.max(0,visible.length-1);byId('point').value=Math.max(0,visible.length-1);
  if(!visible.length){byId('coverage').textContent='Keine Daten im Zeitraum';byId('detail').textContent='';return}
  const lo=Math.min(...visible.map(r=>r.v)),hi=Math.max(...visible.map(r=>r.v)),start=visible[0].t,span=end-start||1;
- const x=r=>30+580*(r.t-start)/span,y=r=>hi===lo?120:210-180*(r.v-lo)/(hi-lo);
+ const x=r=>100+510*(r.t-start)/span,y=r=>hi===lo?120:210-180*(r.v-lo)/(hi-lo);
+ const element=(tag,attrs,content)=>{const e=document.createElementNS('http://www.w3.org/2000/svg',tag);for(const [k,v] of Object.entries(attrs))e.setAttribute(k,v);if(content!==undefined)e.textContent=content;svg.append(e);return e};
+ const funding=byId('series').value.endsWith('Funding %');
+ const fmt=v=>Number(v.toPrecision(5)).toString()+(funding?'%':'');
+ for(let i=0;i<=(hi===lo?0:4);i++){const v=lo+(hi-lo)*i/4,yy=y({v});element('line',{x1:100,x2:610,y1:yy,y2:yy,stroke:'#777','stroke-opacity':'.35'});element('text',{x:94,y:yy+5,'text-anchor':'end',fill:'currentColor','font-size':15},fmt(v))}
+ const stamp=t=>new Date(t).toISOString().slice(5,16).replace('T',' ');
+ element('text',{x:100,y:233,fill:'currentColor','font-size':14},stamp(start)+' UTC');
+ if(end!==start)element('text',{x:610,y:233,'text-anchor':'end',fill:'currentColor','font-size':14},stamp(end)+' UTC');
  let d='';visible.forEach((r,i)=>{d+=(i&&r.t-visible[i-1].t===r.step?' L':' M')+x(r)+' '+y(r)});
  const path=document.createElementNS('http://www.w3.org/2000/svg','path');path.setAttribute('d',d);path.setAttribute('stroke','#a78bfa');path.setAttribute('stroke-width','2');path.setAttribute('fill','none');svg.append(path);
+ visible.forEach((r,i)=>{if((!i||r.t-visible[i-1].t!==r.step)&&(i===visible.length-1||visible[i+1].t-r.t!==r.step))element('circle',{cx:x(r),cy:y(r),r:3,fill:'#a78bfa'})});
  byId('coverage').textContent=visible.length+' Werte · '+new Date(start).toISOString()+' bis '+new Date(end).toISOString()+' · Min '+lo+' / Max '+hi+' · Filter relativ zum letzten Archivwert';
  detail();
 }
