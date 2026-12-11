@@ -32,8 +32,47 @@ function draw(){
  detail();
 }
 function detail(){const r=visible[Number(byId('point').value)];byId('detail').textContent=r?new Date(r.t).toISOString()+' · '+r.v+' · '+r.source:''}
+// Separate database; never open or migrate the V1.0 research database.
+function storage(mode, operation){
+ return new Promise((resolve,reject)=>{
+  const req=indexedDB.open('grt-market-intelligence',1);
+  req.onupgradeneeded=()=>req.result.createObjectStore('archives');
+  req.onerror=()=>reject(req.error);
+  req.onsuccess=()=>{
+   const db=req.result;
+   try{
+    const tx=db.transaction('archives',mode), q=operation(tx.objectStore('archives'));
+    tx.oncomplete=()=>{db.close();resolve(q.result)};
+    tx.onabort=tx.onerror=()=>{db.close();reject(tx.error||q.error)};
+   }catch(e){db.close();reject(e)}
+  };
+ });
+}
+function displayArchive(a){
+ const groups=parseArchive(a);
+ if(!groups.size)throw Error('Keine darstellbaren Daten');
+ archive={groups};
+ byId('series').replaceChildren(...Array.from(groups.keys(),k=>new Option(k,k)));
+ byId('quality').textContent=JSON.stringify({sources:a.sources,spot_gaps:a.gaps,derivative_gaps:a.derivative_gaps},null,2)+'\nOpen Interest: keine quantitative Anzeige bei unbestätigten Einheiten.';
+ draw();
+}
 if(typeof document!=='undefined'){
- byId('file').addEventListener('change',async e=>{try{const f=e.target.files[0];if(!f)return;if(f.size>10000000)throw Error('Datei zu groß');const a=JSON.parse(await f.text()),groups=parseArchive(a);archive={groups};byId('series').replaceChildren(...Array.from(groups.keys(),k=>new Option(k,k)));byId('quality').textContent=JSON.stringify({sources:a.sources,spot_gaps:a.gaps,derivative_gaps:a.derivative_gaps},null,2)+'\nOpen Interest: keine quantitative Anzeige bei unbestätigten Einheiten.';byId('status').textContent='Archiv lokal geladen; keine Speicherung oder Netzwerkübertragung.';draw()}catch(err){byId('status').textContent='Import abgelehnt: '+err.message}});
+ let busy=true;
+ const file=byId('file');file.disabled=true;
+ storage('readonly',s=>s.get('current')).then(a=>{if(a){displayArchive(a);byId('status').textContent='Gespeichertes Archiv geladen (lokal).'}}).catch(e=>{byId('status').textContent='Lokaler Speicher nicht verfügbar: '+e.message}).finally(()=>{busy=false;file.disabled=false});
+ file.addEventListener('change',async e=>{
+  if(busy)return;busy=true;file.disabled=true;
+  try{
+   const f=e.target.files[0];if(!f)return;
+   if(f.size>10000000)throw Error('Datei zu groß');
+   const a=JSON.parse(await f.text());if(!parseArchive(a).size)throw Error('Keine darstellbaren Daten');
+   const old=await storage('readonly',s=>s.get('current'));
+   if(old&&!window.confirm('Das bisherige Marktarchiv durch diese Datei ersetzen? Die Forschungsdaten bleiben unverändert.'))return;
+   await storage('readwrite',s=>s.put(a,'current'));
+   displayArchive(a);byId('status').textContent='Archiv lokal gespeichert. Keine Netzwerkübertragung.';
+  }catch(err){byId('status').textContent='Import nicht abgeschlossen: '+err.message}
+  finally{busy=false;file.disabled=false;file.value=''}
+ });
  byId('series').addEventListener('change',draw);byId('range').addEventListener('change',draw);byId('point').addEventListener('input',detail);
 }
 if(typeof module!=='undefined')module.exports={parseArchive};
