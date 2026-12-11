@@ -28,15 +28,16 @@ function draw(){
  const x=r=>100+510*(r.t-start)/span,y=r=>hi===lo?120:210-180*(r.v-lo)/(hi-lo);
  const element=(tag,attrs,content)=>{const e=document.createElementNS('http://www.w3.org/2000/svg',tag);for(const [k,v] of Object.entries(attrs))e.setAttribute(k,v);if(content!==undefined)e.textContent=content;svg.append(e);return e};
  const funding=byId('series').value.endsWith('Funding %');
- const fmt=v=>Number(v.toPrecision(5)).toString()+(funding?'%':'');
+ const fmt=v=>new Intl.NumberFormat('de-DE',{maximumSignificantDigits:6}).format(v)+(funding?' %':byId('series').value.includes('GRT/USDT')?' USDT':' USD');
  for(let i=0;i<=(hi===lo?0:4);i++){const v=lo+(hi-lo)*i/4,yy=y({v});element('line',{x1:100,x2:610,y1:yy,y2:yy,stroke:'#777','stroke-opacity':'.35'});element('text',{x:94,y:yy+5,'text-anchor':'end',fill:'currentColor','font-size':15},fmt(v))}
- const stamp=t=>new Date(t).toISOString().slice(5,16).replace('T',' ');
+ const stamp=t=>new Intl.DateTimeFormat('de-DE',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit',timeZone:'UTC'}).format(t);
  element('text',{x:100,y:233,fill:'currentColor','font-size':14},stamp(start)+' UTC');
  if(end!==start)element('text',{x:610,y:233,'text-anchor':'end',fill:'currentColor','font-size':14},stamp(end)+' UTC');
  let d='';visible.forEach((r,i)=>{d+=(i&&r.t-visible[i-1].t===r.step?' L':' M')+x(r)+' '+y(r)});
  const path=document.createElementNS('http://www.w3.org/2000/svg','path');path.setAttribute('d',d);path.setAttribute('stroke','#a78bfa');path.setAttribute('stroke-width','2');path.setAttribute('fill','none');svg.append(path);
  visible.forEach((r,i)=>{if((!i||r.t-visible[i-1].t!==r.step)&&(i===visible.length-1||visible[i+1].t-r.t!==r.step))element('circle',{cx:x(r),cy:y(r),r:3,fill:'#a78bfa'})});
- byId('coverage').textContent=visible.length+' Werte · '+new Date(start).toISOString()+' bis '+new Date(end).toISOString()+' · Min '+lo+' / Max '+hi+' · Filter relativ zum letzten Archivwert';
+ const change=funding?'': ' · Kursentwicklung '+new Intl.NumberFormat('de-DE',{style:'percent',maximumFractionDigits:2,signDisplay:'always'}).format(visible.at(-1).v/visible[0].v-1);
+ byId('coverage').textContent=visible.length+' Werte · '+stamp(start)+' bis '+stamp(end)+' UTC · Min '+fmt(lo)+' / Max '+fmt(hi)+change+' · Filter relativ zum letzten Archivwert';
  detail();
 }
 function detail(){const r=visible[Number(byId('point').value)];byId('detail').textContent=r?new Date(r.t).toISOString()+' · '+r.v+' · '+r.source:''}
