@@ -1,0 +1,35 @@
+name: Notification Bridge reachability diagnostic
+on:
+  push:
+    branches: [grt-api-tester-v1]
+    paths: ['.github/workflows/notification-bridge-diagnostic.yml']
+permissions: {}
+jobs:
+  diagnostic:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Compare GET and unauthenticated POST without secrets
+        run: |
+          python - <<'PY'
+          import urllib.request, urllib.error, json
+          url = 'https://grt-notification-bridge-test.thegraphgermany-eth.workers.dev/v1/notify'
+          class NoRedirect(urllib.request.HTTPRedirectHandler):
+              def redirect_request(self, *args, **kwargs):
+                  return None
+          opener = urllib.request.build_opener(NoRedirect())
+          for method, expected, error in [('GET',405,'method'),('POST',401,'unauthorized')]:
+              req = urllib.request.Request(url, method=method, data=b'{}' if method=='POST' else None, headers={'Content-Type':'application/json'})
+              try:
+                  response = opener.open(req, timeout=20)
+              except urllib.error.HTTPError as exc:
+                  response = exc
+              with response as r:
+                  raw = r.read(4096)
+                  try: body = json.loads(raw)
+                  except ValueError: body = {}
+                  print(method, 'status=', r.status, 'expected_worker_response=', r.status==expected and isinstance(body,dict) and body.get('error')==error)
+                  for name in ['Content-Type','Server','CF-Ray','CF-Mitigated']:
+                      print(name, repr(r.headers.get(name)))
+                  print('Known edge markers:', [m for m in ['error code: 1010','error code: 1020','error code: 1006','Forbidden'] if m.encode() in raw])
+          PY
