@@ -1,0 +1,28 @@
+name: Historical archive validation
+on:
+  push:
+    branches: [grt-api-tester-v1]
+    paths: ['tools/historical_archive.py','tools/historical_probe.py','.github/workflows/historical-archive.yml']
+permissions: {}
+jobs:
+  archive:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch and normalize public historical data
+        run: |
+          python3 tools/historical_probe.py
+          python3 tools/historical_archive.py
+          cp historical-archive.json first.json
+          python3 tools/historical_archive.py
+          cmp first.json historical-archive.json
+      - name: Upload diagnostic and normalized archive
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: historical-archive-validation
+          path: |
+            historical-probe-report.json
+            historical-archive.json
+          retention-days: 7
