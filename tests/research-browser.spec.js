@@ -1,0 +1,22 @@
+const {test,expect}=require('@playwright/test');
+const fs=require('node:fs/promises');
+test.use({viewport:{width:393,height:873},isMobile:true,hasTouch:true});
+test('synthetic research archive survives conflicts and offline navigation',async({page,context})=>{
+ await page.goto('http://localhost:8765/');
+ await page.evaluate(async()=>{await navigator.serviceWorker.ready;if(!navigator.serviceWorker.controller)await new Promise(r=>navigator.serviceWorker.addEventListener('controllerchange',r,{once:true}))});
+ await page.getByRole('link',{name:'Research Intelligence – V1.3 Test'}).click();
+ await expect(page.locator('#research-status')).toContainText('Lokales Archiv geladen');
+ const report={id:'synthetic-1',revision:1,type:'fundamental',report_date:'2026-12-11',title:'SYNTHETIC TEST',body:'Synthetic adoption fixture',origin:'synthetic only',sources:[{url:'https://example.com/'}]};
+ const upload=async reports=>page.locator('#research-file').setInputFiles({name:'synthetic.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify({schema_version:1,reports}))});
+ await upload([report]);await expect(page.locator('#research-status')).toContainText('1 hinzugefügt');
+ await upload([report]);await expect(page.locator('#research-status')).toContainText('1 Duplikate');
+ await upload([{...report,revision:2},{...report,body:'conflict'}]);await expect(page.locator('#research-status')).toContainText('Versionskonflikt');
+ await expect(page.locator('#research-count')).toContainText('1 gespeichert');
+ await page.locator('#research-query').fill('missing');await expect(page.locator('#research-count')).toContainText('0 Berichtsversionen');
+ await page.locator('#research-query').fill('adoption');await expect(page.locator('#research-count')).toContainText('1 Berichtsversionen');
+ const pending=page.waitForEvent('download');await page.locator('#research-export').click();const download=await pending;
+ const exported=JSON.parse(await fs.readFile(await download.path(),'utf8'));expect(exported.reports[0].body).toBe(report.body);
+ await context.setOffline(true);await page.goto('http://localhost:8765/');await page.getByRole('link',{name:'Research Intelligence – V1.3 Test'}).click();
+ await expect(page.locator('#research-count')).toContainText('1 gespeichert');
+ await page.goto('http://localhost:8765/research-intelligence');await expect(page.locator('#research-count')).toContainText('1 gespeichert');
+});
