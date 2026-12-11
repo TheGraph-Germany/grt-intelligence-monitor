@@ -24,4 +24,15 @@ function searchReports(rows,{query='',type='',from='',to=''}={}){
  const q=query.trim().toLocaleLowerCase('de');
  return rows.filter(r=>(!type||r.type===type)&&(!from||r.report_date>=from)&&(!to||r.report_date<=to)&&(!q||[r.title,r.body,r.origin,...r.sources.flatMap(s=>[s.url,s.title||''])].some(s=>s.toLocaleLowerCase('de').includes(q)))).sort((a,b)=>b.report_date.localeCompare(a.report_date)||b.revision-a.revision);
 }
-if(typeof module!=='undefined')module.exports={validateReports,mergeReports,searchReports};
+function indexSources(rows){
+ const map=new Map();
+ for(const r of rows)for(const s of r.sources){
+ const key=new URL(s.url).href;
+ if(!map.has(key))map.set(key,{url:key,titles:[],references:[]});
+ const entry=map.get(key);
+ if(s.title&&!entry.titles.includes(s.title))entry.titles.push(s.title);
+ if(!entry.references.some(x=>x.id===r.id&&x.revision===r.revision))entry.references.push({id:r.id,revision:r.revision,date:r.report_date,title:r.title,type:r.type});
+ }
+ return [...map.values()].sort((a,b)=>b.references.length-a.references.length||a.url.localeCompare(b.url));
+}
+if(typeof module!=='undefined')module.exports={validateReports,mergeReports,searchReports,indexSources};
