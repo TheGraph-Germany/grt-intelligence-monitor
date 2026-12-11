@@ -28,9 +28,10 @@ test('hypothesis assessment persists offline',async({page,context})=>{
  const report={id:'synthetic-h-report',revision:1,type:'fundamental',report_date:'2026-12-11',title:'SYNTHETIC EVIDENCE',body:'Synthetic fixture only',origin:'synthetic test',sources:[]};
  await page.locator('#research-file').setInputFiles({name:'synthetic.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify({schema_version:1,reports:[report]}))});
  await expect(page.locator('#research-status')).toContainText('1 hinzugefügt');
- await page.getByRole('button',{name:'Berichtsreferenzen aktualisieren'}).click();
+ // Import already refreshes references; avoid racing a second render.
  await page.getByPlaceholder('Überprüfbare Hypothese').fill('Synthetic hypothesis');
  await page.getByRole('button',{name:'Hypothese anlegen'}).click();
+ await expect(page.locator('#hypotheses summary'),await page.locator('#hypotheses').innerText()).toContainText('Synthetic hypothesis');
  await page.locator('#hypotheses summary').click();
  await page.locator('#hypotheses details select').first().selectOption('gestützt');
  await page.getByPlaceholder('Begründung der Neubewertung').fill('Synthetic assessment');
@@ -39,6 +40,16 @@ test('hypothesis assessment persists offline',async({page,context})=>{
  await page.getByPlaceholder('Relevanz des Belegs').fill('Synthetic evidence note');
  await page.getByRole('button',{name:'Bewertung speichern'}).click();
  await expect(page.locator('#hypotheses')).toContainText('Status: gestützt');
+ const backup=await page.evaluate(()=>exportResearchBackup());
+ expect(backup.hypotheses[0].assessments[0].evidence[0].report_id).toBe(report.id);
+ const fresh=await context.browser().newContext();try{
+ const p=await fresh.newPage();await p.goto('http://localhost:8765/research-intelligence.html');
+ await expect(p.locator('#research-status')).toContainText('Lokales Archiv geladen');
+ await p.locator('#research-file').setInputFiles({name:'backup.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(backup))});
+ await expect(p.locator('#research-status')).toContainText('1 hinzugefügt');
+ await expect(p.locator('#hypotheses summary')).toContainText('Synthetic hypothesis');
+ expect(await p.evaluate(()=>exportResearchBackup())).toEqual(backup);
+ }finally{await fresh.close()}
  await context.setOffline(true);await page.reload();
  await expect(page.locator('#hypotheses summary')).toContainText('Synthetic hypothesis');
  await page.locator('#hypotheses summary').click();
