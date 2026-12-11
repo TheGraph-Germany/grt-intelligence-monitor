@@ -17,6 +17,7 @@ function render(){
  for(const s of r.sources){const a=add(card,'a',s.title||s.url);a.href=s.url;a.target='_blank';a.rel='noopener noreferrer';a.style.display='block';a.style.overflowWrap='anywhere';if(s.publication_date)add(card,'small',s.publication_date)}
  }
  if(rows.length>100)add(target,'p','Erste 100 Treffer angezeigt. Bitte Suche eingrenzen.');
+ const sources=el('research-sources');sources.replaceChildren();const entries=indexSources(rows);add(sources,'p',entries.length+' Quellen in gefilterten Berichten');for(const s of entries.slice(0,100)){const d=document.createElement('details');sources.append(d);add(d,'summary',(s.titles[0]||s.url)+' · '+s.references.length+' Berichtsversionen');const a=add(d,'a',s.url);a.href=s.url;a.target='_blank';a.rel='noopener noreferrer';for(const r of s.references)add(d,'p',r.date+' · '+r.title+' · V'+r.revision)}if(entries.length>100)add(sources,'p','Erste 100 Quellen angezeigt. Bitte Filter eingrenzen.');
 }
 async function refresh(){reports=await readResearch();render()}
 lock(true);refresh().then(()=>status('Lokales Archiv geladen.')).catch(e=>status('Speicherfehler: '+e.message)).finally(()=>lock(false));
