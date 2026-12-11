@@ -58,10 +58,11 @@ function displayArchive(a){
 }
 if(typeof document!=='undefined'){
  let busy=true;
- const file=byId('file');file.disabled=true;
- storage('readonly',s=>s.get('current')).then(a=>{if(a){displayArchive(a);byId('status').textContent='Gespeichertes Archiv geladen (lokal).'}}).catch(e=>{byId('status').textContent='Lokaler Speicher nicht verfügbar: '+e.message}).finally(()=>{busy=false;file.disabled=false});
+ const file=byId('file'), load=byId('load-archive');
+ const lock=v=>{busy=v;file.disabled=v;if(load)load.disabled=v};lock(true);
+ storage('readonly',s=>s.get('current')).then(a=>{if(a){displayArchive(a);byId('status').textContent='Gespeichertes Archiv geladen (lokal).'}}).catch(e=>{byId('status').textContent='Lokaler Speicher nicht verfügbar: '+e.message}).finally(()=>{lock(false)});
  file.addEventListener('change',async e=>{
-  if(busy)return;busy=true;file.disabled=true;
+  if(busy)return;lock(true);
   try{
    const f=e.target.files[0];if(!f)return;
    if(f.size>10000000)throw Error('Datei zu groß');
@@ -71,7 +72,22 @@ if(typeof document!=='undefined'){
    await storage('readwrite',s=>s.put(a,'current'));
    displayArchive(a);byId('status').textContent='Archiv lokal gespeichert. Keine Netzwerkübertragung.';
   }catch(err){byId('status').textContent='Import nicht abgeschlossen: '+err.message}
-  finally{busy=false;file.disabled=false;file.value=''}
+  finally{lock(false);file.value=''}
+ });
+ if(load)load.addEventListener('click',async()=>{
+  if(busy)return;lock(true);
+  try{
+   byId('status').textContent='Historisches Serverarchiv wird geladen …';
+   const response=await fetch('./historical-archive.json',{cache:'no-store',signal:AbortSignal.timeout(20000)});
+   if(!response.ok)throw Error('HTTP '+response.status);
+   const blob=await response.blob();if(blob.size>10000000)throw Error('Datei zu groß');
+   const a=JSON.parse(await blob.text());if(!parseArchive(a).size)throw Error('Keine darstellbaren Daten');
+   const old=await storage('readonly',s=>s.get('current'));
+   if(old&&!window.confirm('Das bisherige Marktarchiv durch das Serverarchiv ersetzen?')){byId('status').textContent='Vorhandenes Archiv unverändert.';return}
+   await storage('readwrite',s=>s.put(a,'current'));displayArchive(a);
+   byId('status').textContent='Serverarchiv lokal gespeichert. Stand siehe Datenreihe.';
+  }catch(e){byId('status').textContent='Serverarchiv nicht geladen: '+e.message}
+  finally{lock(false)}
  });
  byId('series').addEventListener('change',draw);byId('range').addEventListener('change',draw);byId('point').addEventListener('input',detail);
 }
