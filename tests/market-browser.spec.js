@@ -15,3 +15,20 @@ test('archive persists offline and research database survives',async({page,conte
  const saved=await page.evaluate(()=>new Promise((resolve,reject)=>{const r=indexedDB.open('grt-intelligence',1);r.onsuccess=()=>{const db=r.result,q=db.transaction('records').objectStore('records').get('test-sentinel');q.onsuccess=()=>{db.close();resolve(q.result)};q.onerror=reject};r.onerror=reject}));
  expect(saved.title).toBe('Synthetic test');
 });
+
+test('server archive load, failed response and cancelled replacement preserve data',async({page})=>{
+ const fixture={schema_version:1,records:[{market:'spot',venue:'kraken',pair:'GRT/USD',close:'0.018',timestamp:'2026-12-11T12:00:00+00:00',source:'synthetic test'}],derivatives:[]};
+ let mode='ok';
+ await page.route('**/historical-archive.json',route=>mode==='error'?route.fulfill({status:503,body:'Unavailable'}):route.fulfill({json:fixture}));
+ await page.goto('http://localhost:8765/market-intelligence.html');
+ await page.locator('#load-archive').click();
+ await expect(page.locator('#status')).toContainText('Serverarchiv lokal gespeichert');
+ mode='error';await page.locator('#load-archive').click();
+ await expect(page.locator('#status')).toContainText('HTTP 503');
+ await expect(page.locator('#coverage')).toContainText('1 Werte');
+ mode='ok';fixture.records[0].close='0.025';
+ page.once('dialog',d=>d.dismiss());
+ await page.locator('#load-archive').click();
+ await expect(page.locator('#status')).toContainText('Vorhandenes Archiv unverändert');
+ await page.reload();await expect(page.locator('#detail')).toContainText('0.018');
+});
