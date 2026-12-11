@@ -5,6 +5,20 @@ const status=s=>el('research-status').textContent=s;
 const lock=v=>{busy=v;el('research-file').disabled=v;el('research-export').disabled=v};
 function add(parent,tag,text){const n=document.createElement(tag);n.textContent=text;parent.append(n);return n}
 function sourceName(url,title){if(title)return title;const u=new URL(url),host=u.hostname;if(host==='github.com'&&u.pathname.startsWith('/graphprotocol'))return 'GitHub – The Graph Protokollentwicklung';if(host==='github.com'&&u.pathname.startsWith('/TheGraph-Germany/grt-intelligence-monitor'))return 'GitHub – Intelligence Monitor';return ({'docs.cdp.coinbase.com':'Coinbase – API-Dokumentation','docs.kraken.com':'Kraken – API-Dokumentation','www.okx.com':'OKX','data.binance.vision':'Binance – Datenarchiv','github.com':'GitHub','thegraph.com':'The Graph','forum.thegraph.com':'The Graph Forum'})[host]||host}
+function renderReportBody(parent,body){
+ const root=document.createElement('div');root.style.overflowWrap='anywhere';parent.append(root);
+ const lines=body.split(/\r?\n/);let i=0;
+ while(i<lines.length){const line=lines[i];if(!line.trim()){i++;continue}
+ const heading=line.match(/^(#{1,6})\s+(.+)$/);if(heading){add(root,'h'+Math.min(6,heading[1].length+2),heading[2]);i++;continue}
+ if(line.startsWith('|')&&i+1<lines.length&&/^\s*\|?[\s:|-]+\|\s*$/.test(lines[i+1])){
+ const wrap=document.createElement('div');wrap.style.overflowX='auto';root.append(wrap);const table=document.createElement('table');wrap.append(table);
+ const cells=l=>l.trim().replace(/^\||\|$/g,'').split('|').map(x=>x.trim());
+ const head=document.createElement('thead');table.append(head);const tr=document.createElement('tr');head.append(tr);for(const c of cells(line))add(tr,'th',c);i+=2;
+ const tbody=document.createElement('tbody');table.append(tbody);while(i<lines.length&&lines[i].startsWith('|')){const row=document.createElement('tr');tbody.append(row);for(const c of cells(lines[i++]))add(row,'td',c)}continue}
+ if(/^[-*] /.test(line)){const ul=document.createElement('ul');root.append(ul);while(i<lines.length&&/^[-*] /.test(lines[i]))add(ul,'li',lines[i++].slice(2));continue}
+ const p=add(root,'p',line);p.style.whiteSpace='pre-wrap';i++;
+ }
+}
 function render(){
  const rows=searchReports(reports,{query:el('research-query').value,type:el('research-type').value,from:el('research-from').value,to:el('research-to').value});
  el('research-count').textContent=rows.length+(rows.length===1?' Berichtsversion gefunden':' Berichtsversionen gefunden')+' · '+reports.length+' gespeichert';
@@ -13,7 +27,7 @@ function render(){
  const card=document.createElement('details');card.className='card';target.append(card);
  add(card,'summary',r.report_date+' · '+r.title+' · V'+r.revision);
  add(card,'p',r.type+' · Herkunft: '+r.origin);
- const body=add(card,'p',r.body);body.style.whiteSpace='pre-wrap';body.style.overflowWrap='anywhere';
+ renderReportBody(card,r.body);
  add(card,'h3','Quellen');if(!r.sources.length)add(card,'p','Keine Quellen angegeben');
  for(const s of r.sources){const a=add(card,'a',sourceName(s.url,s.title));a.href=s.url;a.target='_blank';a.rel='noopener noreferrer';a.style.display='block';a.style.overflowWrap='anywhere';if(s.publication_date)add(card,'small',s.publication_date)}
  }
