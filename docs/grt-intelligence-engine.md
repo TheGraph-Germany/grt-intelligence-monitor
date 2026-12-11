@@ -36,3 +36,6 @@ Run 48854001621 erfolgreich: drei synthetische Regressionstests und byteidentisc
 
 ## V1.2 – Freigabevorlage
 Lesendes Dashboard im Entwicklungszweig: getrennte Spotserien USD/USDT und Börsen, Zeitfilter nach tatsächlicher Abdeckung, Quellen und Lücken, Funding als Prozent aus Bruch, OI nur bei bestätigter Einheit; andernfalls Hinweis statt Chart. Validierter JSON-Import, keine Überschreibung bestehender IndexedDB-Daten, Android/PWA/Offline- und Migrationstests. Danach Research Intelligence und automatischer Datenabgleich separat freigeben. Keine privaten Berichte öffentlich veröffentlichen. Kein Merge oder Produktionsänderung. Telegram Smoke-Test 48808089640 erfolgreich; separate Persistenz und geschützte Berichtsübergabe bleiben offen. Keine erneute Testzustellung.
+
+## V1.2 – Entwicklungsstand 2026-12-11
+Browser-Run 48861381590: 2 Tests erfolgreich (mobile Chromium-Emulation, Offline-Reload, Forschungsdaten-Sentinel, simulierter Serverabruf, HTTP 503 und abgebrochener Ersatz). RC2-Build 48861170650, Artefakt 16561819176. RC1 auf separatem Cloudflare-Testworker auf Xiaomi sichtbar; RC2-Upload im Dashboard noch offen. Keine echte Android-Installationsabnahme. RC3 ergänzt UTC-Achsen, numerische Skala und isolierte Messpunkte; CI ausstehend. OI weiterhin nicht quantitativ angezeigt. Keine Produktion oder Merge. Telegram keine erneute Zustellung.
