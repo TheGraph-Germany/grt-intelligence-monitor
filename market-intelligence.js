@@ -62,7 +62,23 @@ function displayArchive(a){
  if(!groups.size)throw Error('Keine darstellbaren Daten');
  archive={groups};
  byId('series').replaceChildren(...Array.from(groups.keys(),k=>new Option(k,k)));
- byId('quality').textContent=JSON.stringify({sources:a.sources,spot_gaps:a.gaps,derivative_gaps:a.derivative_gaps},null,2)+'\nOpen Interest: keine quantitative Anzeige bei unbestätigten Einheiten.';
+ const quality=byId('quality');quality.replaceChildren();
+ const add=(parent,tag,value)=>{const el=document.createElement(tag);el.textContent=value;parent.append(el);return el};
+ add(quality,'p','Qualitätsangaben laut importiertem Archiv; keine unabhängige Prüfung der Quellen.');
+ for(const s of Array.isArray(a.sources)?a.sources:[]){
+  if(!s||typeof s!=='object')continue;
+  const section=document.createElement('section');section.className='card';quality.append(section);
+  add(section,'h3',String(s.venue??'Unbekannt').toUpperCase()+' · '+String(s.pair??'')+' · '+({spot_ohlcv:'Kursdaten',funding:'Funding Rate',aggregate_oi:'Open Interest'}[s.metric]??String(s.metric??'')));
+  const count=v=>Number.isSafeInteger(v)&&v>=0?String(v):'Nicht angegeben';
+  add(section,'p','Akzeptiert: '+count(s.accepted)+' · Abgewiesen: '+count(s.rejected)+' · Unvollständig: '+count(s.incomplete));
+  add(section,'p',s.status==='unit_unverified'?'Einheiten nicht bestätigt – keine quantitative Anzeige.':s.status==='validated_sample'?'Stichprobe validiert (Archivangabe).':'Quellenstatus: '+String(s.status??'Unbekannt'));
+  try{const u=new URL(s.source);if(u.protocol==='https:'){const link=add(section,'a','Quelle: '+u.hostname);link.href=u.href;link.target='_blank';link.rel='noopener noreferrer';}}catch{}
+ }
+ for(const [label,rows] of [['Spot-Datenlücken',a.gaps],['Derivate-Abweichungen',a.derivative_gaps]]){
+  add(quality,'p',label+': '+(Array.isArray(rows)?rows.length:'Nicht angegeben'));
+ }
+ add(quality,'p','Open Interest: keine quantitative Anzeige bei unbestätigten Einheiten.');
+ const raw=document.createElement('details');quality.append(raw);add(raw,'summary','Technische Archivdetails');const pre=add(raw,'pre',JSON.stringify({sources:a.sources,spot_gaps:a.gaps,derivative_gaps:a.derivative_gaps},null,2));pre.style.whiteSpace='pre-wrap';pre.style.overflowWrap='anywhere';
  draw();
 }
 if(typeof document!=='undefined'){
