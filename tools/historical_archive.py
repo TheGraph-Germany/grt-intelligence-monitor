@@ -28,15 +28,19 @@ def normalize(report, previous=None):
         sources.append(status)
         if s["status"] != "candidate_data" or s["metric"] != "spot_ohlcv":
             continue
-        if (venue,pair) not in {("coinbase","GRT/USD"),("okx","GRT/USDT")}:
+        if (venue,pair) not in {("coinbase","GRT/USD"),("okx","GRT/USDT"),("kraken","GRT/USD")}:
             status["status"] = "normalizer_pending"
             continue
         cutoff = datetime.fromisoformat(s["checked_at"]).timestamp()
-        rows = s["raw"] if venue == "coinbase" else s["raw"]["data"]
+        rows = s["raw"] if venue == "coinbase" else s["raw"]["result"]["GRTUSD"][:-1] if venue == "kraken" else s["raw"]["data"]
+        if venue == "kraken": status["incomplete"] += 1
         for row in rows:
             try:
                 if venue == "coinbase":
                     t, low, high, op, close, volume = row
+                    t = int(t)
+                elif venue == "kraken":
+                    t, op, high, low, close, _, volume, _ = row
                     t = int(t)
                 else:
                     t, op, high, low, close, volume, _, _, confirmed = row
