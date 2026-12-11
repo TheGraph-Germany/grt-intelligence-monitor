@@ -55,3 +55,5 @@ function saveAssessment(id,assessment){
  store.put(rows,'hypotheses');return rows[i];
  });
 }
+
+function exportResearchBackup(){return hypothesisTransaction('readonly',(hypotheses,reports)=>({schema_version:1,reports:validateReports({schema_version:1,reports}),hypotheses}));}
