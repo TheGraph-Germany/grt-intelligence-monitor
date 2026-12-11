@@ -43,7 +43,7 @@ function readHypotheses(){return hypothesisTransaction('readonly',rows=>rows)}
 function createHypothesis(statement){
  return hypothesisTransaction('readwrite',(rows,reports,store)=>{
  if(rows.length>=500)throw Error('Hypothesengrenze erreicht');
- const h=validateHypothesis({id:crypto.randomUUID(),statement,assessments:[]});
+ const h=validateHypothesis({id:typeof crypto.randomUUID==='function'?crypto.randomUUID():Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,'0')).join(''),statement,assessments:[]});
  store.put([...rows,h],'hypotheses');return h;
  });
 }
@@ -57,3 +57,23 @@ function saveAssessment(id,assessment){
 }
 
 function exportResearchBackup(){return hypothesisTransaction('readonly',(hypotheses,reports)=>({schema_version:1,reports:validateReports({schema_version:1,reports}),hypotheses}));}
+
+function importResearchBackup(envelope){
+ const incoming=validateReports(envelope);
+ if(envelope.hypotheses===undefined)return importResearch(envelope);
+ if(!Array.isArray(envelope.hypotheses)||envelope.hypotheses.length>500)throw Error('Ungültiges Hypothesenarchiv');
+ return hypothesisTransaction('readwrite',(rows,reports,store)=>{
+ const merged=mergeReports(reports,incoming), map=new Map(rows.map(h=>[h.id,h]));
+ for(const raw of envelope.hypotheses){
+ const h=validateHypothesis(raw);let checked={id:h.id,statement:h.statement,assessments:[]};
+ for(const a of h.assessments)checked=appendAssessment(checked,a,merged.reports);
+ const old=map.get(h.id);
+ if(old){if(old.statement!==h.statement||old.assessments.slice(0,Math.min(old.assessments.length,h.assessments.length)).some((a,i)=>JSON.stringify(a)!==JSON.stringify(h.assessments[i])))throw Error('Konflikt in Hypothesenhistorie');if(old.assessments.length>=h.assessments.length)continue;}
+ map.set(h.id,checked);
+ }
+ const hypotheses=[...map.values()];
+ if(hypotheses.length>500||new Blob([JSON.stringify(merged.reports)]).size>20000000||new Blob([JSON.stringify(hypotheses)]).size>20000000)throw Error('Archivgrenze überschritten');
+ store.put(merged.reports,'reports');store.put(hypotheses,'hypotheses');
+ return {added:merged.added,duplicates:merged.duplicates,total:merged.reports.length};
+ });
+}
