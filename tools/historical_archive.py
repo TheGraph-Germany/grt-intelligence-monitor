@@ -105,10 +105,16 @@ def normalize(report, previous=None):
             delta=int((datetime.fromisoformat(b["timestamp"])-datetime.fromisoformat(a["timestamp"])).total_seconds())
             if delta>STEP:
                 gaps.append(dict(venue=venue,pair=pair,after=a["timestamp"],before=b["timestamp"],missing=delta//STEP-1))
-    derived=[]
+    derived=[]; derivative_gaps=[]
     for metric in ("funding","aggregate_oi"):
-        derived.extend([r for (m,t),r in sorted(derivatives.items()) if m==metric][-LIMIT:])
-    return dict(schema_version=1,records=kept,derivatives=derived,gaps=gaps,sources=sources,limit_per_series=LIMIT)
+        series=[r for (m,t),r in sorted(derivatives.items()) if m==metric][-LIMIT:]
+        derived.extend(series)
+        expected=3600 if metric=="aggregate_oi" else 28800
+        for a,b in zip(series,series[1:]):
+            delta=int((datetime.fromisoformat(b["timestamp"])-datetime.fromisoformat(a["timestamp"])).total_seconds())
+            if delta != expected:
+                derivative_gaps.append(dict(metric=metric,after=a["timestamp"],before=b["timestamp"],observed_seconds=delta,reference_seconds=expected,status="gap" if metric=="aggregate_oi" else "cadence_deviation_unverified"))
+    return dict(schema_version=1,records=kept,derivatives=derived,derivative_gaps=derivative_gaps,gaps=gaps,sources=sources,limit_per_series=LIMIT)
 
 if __name__=="__main__":
     report=Path(sys.argv[1] if len(sys.argv)>1 else "historical-probe-report.json")
