@@ -32,3 +32,13 @@ test('server archive load, failed response and cancelled replacement preserve da
  await expect(page.locator('#status')).toContainText('Vorhandenes Archiv unverändert');
  await page.reload();await expect(page.locator('#detail')).toContainText('0.018');
 });
+
+test('offline navigation from home supports both HTML and canonical routes',async({page,context})=>{
+ await page.goto('http://localhost:8765/');
+ await page.evaluate(async()=>{await navigator.serviceWorker.ready;if(!navigator.serviceWorker.controller)await new Promise(r=>navigator.serviceWorker.addEventListener('controllerchange',r,{once:true}))});
+ await context.setOffline(true);
+ await page.getByRole('link',{name:'Market Intelligence – V1.2 Test'}).click();
+ await expect(page.locator('#load-archive')).toBeVisible();
+ await page.goto('http://localhost:8765/market-intelligence');
+ await expect(page.locator('#load-archive')).toBeVisible();
+});
