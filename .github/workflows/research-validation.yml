@@ -17,4 +17,4 @@ jobs:
           node --check research-core.js
           node --check research-storage.js
           node --check research-ui.js
-      - run: node --test research-core.test.js
+      - run: node --test research-core.test.js research-hypotheses.test.js
