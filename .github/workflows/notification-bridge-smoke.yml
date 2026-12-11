@@ -20,7 +20,7 @@ jobs:
           assert len(token) >= 32, 'Missing bridge secret'
           payload = json.dumps({'id':'bridge-smoke-'+os.environ['GITHUB_RUN_ID'], 'category':'test','text':'GRT Notification Bridge: einmalige Testnachricht. Duplikatprüfung folgt.'}).encode()
           def call(auth):
-              headers = {'Content-Type':'application/json'}
+              headers = {'Content-Type':'application/json', 'User-Agent':'GRT-Notification-Bridge-Smoke/1.0'}
               if auth: headers['Authorization'] = 'Bearer '+token
               try:
                   with urllib.request.urlopen(urllib.request.Request(url, data=payload, headers=headers), timeout=25) as r:
