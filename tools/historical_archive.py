@@ -21,11 +21,38 @@ def normalize(report, previous=None):
     records = {}
     for r in (previous or {}).get("records", []):
         records[(r["venue"], r["pair"], r["timestamp"])] = r
+    derivatives = {(r["metric"],r["timestamp"]):r for r in (previous or {}).get("derivatives",[])}
     sources = []
     for s in report["results"]:
         venue, pair = s["venue"], s["pair"]
         status = dict(venue=venue, pair=pair, metric=s["metric"], source=s["url"], status=s["status"], accepted=0, rejected=0, incomplete=0)
         sources.append(status)
+        if s["status"] == "candidate_data" and venue == "okx" and s["metric"] in {"funding","aggregate_oi"}:
+            metric=s["metric"]
+            cutoff=datetime.fromisoformat(s["checked_at"]).timestamp()
+            for row in s["raw"]["data"]:
+                try:
+                    ms=int(row["fundingTime"] if metric=="funding" else row[0])
+                    if ms % 1000 or not 0 < ms/1000 <= cutoff: raise ValueError("timestamp")
+                    if metric=="funding":
+                        if row["instId"] != "GRT-USDT-SWAP": raise ValueError("instrument")
+                        rate=Decimal(row["realizedRate"])
+                        if not rate.is_finite(): raise ValueError("rate")
+                        values=dict(value=str(rate.normalize()),unit="fraction",market="swap")
+                    else:
+                        if ms % 3600000: raise ValueError("interval")
+                        values=dict(value=number(row[1]),unit="unverified",market="aggregate_contracts",reported_volume=number(row[2]),volume_unit="unverified")
+                    item=dict(metric=metric,venue=venue,pair=pair,timestamp=utc(ms/1000),source=s["url"],**values)
+                    key=(metric,item["timestamp"])
+                    if key in derivatives and derivatives[key]!=item:
+                        status["rejected"]+=1
+                        continue
+                    derivatives[key]=item
+                    status["accepted"]+=1
+                except (ValueError,TypeError,KeyError,IndexError,InvalidOperation,OverflowError,OSError):
+                    status["rejected"]+=1
+            status["status"]=("unit_unverified" if metric=="aggregate_oi" else "validated_sample") if status["accepted"] else "no_valid_rows"
+            continue
         if s["status"] != "candidate_data" or s["metric"] != "spot_ohlcv":
             continue
         if (venue,pair) not in {("coinbase","GRT/USD"),("okx","GRT/USDT"),("kraken","GRT/USD")}:
@@ -78,7 +105,10 @@ def normalize(report, previous=None):
             delta=int((datetime.fromisoformat(b["timestamp"])-datetime.fromisoformat(a["timestamp"])).total_seconds())
             if delta>STEP:
                 gaps.append(dict(venue=venue,pair=pair,after=a["timestamp"],before=b["timestamp"],missing=delta//STEP-1))
-    return dict(schema_version=1,records=kept,gaps=gaps,sources=sources,limit_per_series=LIMIT)
+    derived=[]
+    for metric in ("funding","aggregate_oi"):
+        derived.extend([r for (m,t),r in sorted(derivatives.items()) if m==metric][-LIMIT:])
+    return dict(schema_version=1,records=kept,derivatives=derived,gaps=gaps,sources=sources,limit_per_series=LIMIT)
 
 if __name__=="__main__":
     report=Path(sys.argv[1] if len(sys.argv)>1 else "historical-probe-report.json")
