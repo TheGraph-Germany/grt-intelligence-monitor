@@ -20,3 +20,27 @@ test('synthetic research archive survives conflicts and offline navigation',asyn
  await expect(page.locator('#research-count')).toContainText('1 gespeichert');
  await page.goto('http://localhost:8765/research-intelligence');await expect(page.locator('#research-count')).toContainText('1 gespeichert');
 });
+
+test('hypothesis assessment persists offline',async({page,context})=>{
+ await page.goto('http://localhost:8765/');
+ await page.evaluate(async()=>{await navigator.serviceWorker.ready;if(!navigator.serviceWorker.controller)await new Promise(r=>navigator.serviceWorker.addEventListener('controllerchange',r,{once:true}))});
+ await page.getByRole('link',{name:'Research Intelligence – V1.3 Test'}).click();
+ const report={id:'synthetic-h-report',revision:1,type:'fundamental',report_date:'2026-12-11',title:'SYNTHETIC EVIDENCE',body:'Synthetic fixture only',origin:'synthetic test',sources:[]};
+ await page.locator('#research-file').setInputFiles({name:'synthetic.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify({schema_version:1,reports:[report]}))});
+ await expect(page.locator('#research-status')).toContainText('1 hinzugefügt');
+ await page.getByRole('button',{name:'Berichtsreferenzen aktualisieren'}).click();
+ await page.getByPlaceholder('Überprüfbare Hypothese').fill('Synthetic hypothesis');
+ await page.getByRole('button',{name:'Hypothese anlegen'}).click();
+ await page.locator('#hypotheses summary').click();
+ await page.locator('#hypotheses details select').first().selectOption('gestützt');
+ await page.getByPlaceholder('Begründung der Neubewertung').fill('Synthetic assessment');
+ await page.getByRole('button',{name:'Beleg hinzufügen'}).click();
+ await page.locator('#hypotheses details select').nth(1).selectOption('0');
+ await page.getByPlaceholder('Relevanz des Belegs').fill('Synthetic evidence note');
+ await page.getByRole('button',{name:'Bewertung speichern'}).click();
+ await expect(page.locator('#hypotheses')).toContainText('Status: gestützt');
+ await context.setOffline(true);await page.reload();
+ await expect(page.locator('#hypotheses summary')).toContainText('Synthetic hypothesis');
+ await page.locator('#hypotheses summary').click();
+ await expect(page.locator('#hypotheses')).toContainText('Synthetic evidence note');
+});
