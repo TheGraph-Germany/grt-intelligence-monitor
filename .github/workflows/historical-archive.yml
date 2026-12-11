@@ -2,7 +2,7 @@ name: Historical archive validation
 on:
   push:
     branches: [grt-api-tester-v1]
-    paths: ['tools/historical_archive.py','tools/historical_probe.py','.github/workflows/historical-archive.yml']
+    paths: ['tools/historical_archive.py','tools/historical_probe.py','tools/test_historical_archive.py','.github/workflows/historical-archive.yml']
 permissions: {}
 jobs:
   archive:
@@ -10,6 +10,8 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
+      - name: Run synthetic regression tests
+        run: python3 -m unittest discover -s tools -p test_historical_archive.py
       - name: Fetch and normalize public historical data
         run: |
           python3 tools/historical_probe.py
