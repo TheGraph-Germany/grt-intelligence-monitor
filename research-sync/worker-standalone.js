@@ -56,7 +56,7 @@ export default {async fetch(req,env){
  const chunks=[];let size=0;
  while(true){const {done,value}=await reader.read();if(done)break;size+=value.byteLength;if(size>LIMIT){await reader.cancel();return reply(413,{error:'body_limit'});}chunks.push(value);}
  let reports;
- try{const bytes=new Uint8Array(size);let offset=0;for(const c of chunks){bytes.set(c,offset);offset+=c.length;}const input=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(bytes));if(input.hypotheses!==undefined)throw Error();reports=mergeReports([],validateReports(input)).reports;if(reports.length>20)throw Error();}catch{return reply(400,{error:'invalid_report'});}
+ try{const bytes=new Uint8Array(size);let offset=0;for(const c of chunks){bytes.set(c,offset);offset+=c.length;}const input=JSON.parse(new TextDecoder('utf-8',{fatal:true,ignoreBOM:false}).decode(bytes));if(input.hypotheses!==undefined)throw Error();reports=mergeReports([],validateReports(input)).reports;if(reports.length>20)throw Error();}catch{return reply(400,{error:'invalid_report'});}
  if(!reports.length)return reply(400,{error:'empty_batch'});
  const statements=[];
  for(const r of reports){
