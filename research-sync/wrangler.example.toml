@@ -1,0 +1,16 @@
+# Copy to wrangler.toml locally after creating the isolated test D1 database.
+# Never deploy this template unchanged.
+name = "grt-research-sync-test"
+main = "worker.js"
+compatibility_date = "2026-12-12"
+workers_dev = true
+
+[vars]
+TEST_ORIGIN = "https://grt-intelligence-v13-test.thegraphgermany-eth.workers.dev"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "grt-research-sync-db-test"
+database_id = "REPLACE_WITH_TEST_DATABASE_ID"
+
+# READER_TOKEN and WRITER_TOKEN must be distinct secrets, never vars.
