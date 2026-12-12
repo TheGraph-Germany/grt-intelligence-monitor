@@ -1,0 +1,43 @@
+name: Notification Bridge smoke test
+on:
+  push:
+    branches: [grt-api-tester-v1]
+    paths: ['.github/workflows/notification-bridge-smoke.yml']
+permissions: {}
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    env:
+      BRIDGE_TOKEN: ${{ secrets.BRIDGE_TOKEN }}
+    steps:
+      - name: Test authentication, delivery and deduplication
+        run: |
+          python - <<'PY'
+          import os, json, urllib.request, urllib.error
+          url = 'https://grt-notification-bridge-test.thegraphgermany-eth.workers.dev/v1/notify'
+          token = os.environ['BRIDGE_TOKEN']
+          assert len(token) >= 32, 'Missing bridge secret'
+          payload = json.dumps({'id':'bridge-smoke-'+os.environ['GITHUB_RUN_ID'], 'category':'test','text':'GRT Notification Bridge: einmalige Testnachricht. Duplikatprüfung folgt.'}).encode()
+          def call(auth):
+              headers = {'Content-Type':'application/json', 'User-Agent':'GRT-Notification-Bridge-Smoke/1.0'}
+              if auth: headers['Authorization'] = 'Bearer '+token
+              try:
+                  with urllib.request.urlopen(urllib.request.Request(url, data=payload, headers=headers), timeout=25) as r:
+                      return r.status, json.loads(r.read())
+              except urllib.error.HTTPError as e:
+                  raw = e.read(4096)
+                  try: body = json.loads(raw)
+                  except ValueError: body = {}
+                  print(f'HTTP {e.code}; JSON error={body.get("error") if body.get("error") in ("unauthorized","configuration","internal","validation") else "other"}; content-type={e.headers.get("Content-Type", "unknown")}')
+                  return e.code, body
+          code, _ = call(False)
+          assert code == 401 and _.get('error') == 'unauthorized', f'Worker authentication response not verified: HTTP {code}'
+          print('Authentication rejection: PASS')
+          code, result = call(True)
+          assert code == 200 and result.get('status') == 'sent', f'Delivery not confirmed: HTTP {code}'
+          print('Delivery: PASS')
+          code, result = call(True)
+          assert code == 200 and result.get('duplicate') is True and result.get('status') == 'sent', 'Deduplication failed'
+          print('Deduplication: PASS')
+          PY

@@ -1,0 +1,48 @@
+name: Build isolated V1.3 candidate
+on:
+  push:
+    branches: [grt-api-tester-v1]
+    paths: ['research-*', 'tests/research-browser.spec.js', 'sw.js', 'index.html', '.github/workflows/research-rc.yml']
+permissions:
+  contents: read
+jobs:
+  package:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Browser gate
+        run: |
+          npm install --no-save @playwright/test@1.58.2
+          npx playwright install --with-deps chromium
+          python3 -m http.server 8765 > /tmp/grt-server.log 2>&1 &
+          npx playwright test tests/research-browser.spec.js tests/market-browser.spec.js --workers=1
+      - name: Assemble candidate
+        run: |
+          node --test research-core.test.js research-hypotheses.test.js
+          mkdir rc
+          cp index.html app.js style.css sw.js logo.webp icon-gold-192.png icon-gold-512.png market-intelligence.html market-intelligence.js research-intelligence.html research-core.js research-storage.js research-ui.js research-hypotheses.js research-hypotheses-ui.js rc/
+          python3 - <<'PY'
+          from pathlib import Path
+          import json,re
+          m=json.loads(Path('manifest.test.json').read_text())
+          m.update(name='GRT Intelligence Monitor V1.3 TEST',short_name='GRT V1.3 TEST',id='./v1.3-test')
+          Path('rc/manifest.json').write_text(json.dumps(m))
+          for name in ('app.js','market-intelligence.js','research-storage.js','sw.js','index.html'):
+              p=Path('rc')/name
+              s=p.read_text().replace('grt-market-intelligence','grt-v13rc-market').replace('grt-intelligence','grt-v13rc-legacy').replace('grt-research-v13','grt-v13rc-research').replace("k.startsWith('grt-')","k.startsWith('grt-v13rc-')").replace('grt-v1.3-dev-research2','grt-v13rc-cache-'+__import__('os').environ['GITHUB_SHA'][:12]).replace('V1.0','V1.3 RC TEST')
+              p.write_text(s)
+          assets=re.search(r'const ASSETS=\[(.*?)\]',Path('rc/sw.js').read_text()).group(1)
+          for asset in re.findall(r"'([^']+)'",assets):
+              assert (Path('rc')/asset).exists(),asset
+          PY
+          printf '%s\n' 'TEST ONLY. Separate HTTPS origin required. No private reports included. No production deployment. Candidate requires manual acceptance.' > rc/TEST-README.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: grt-v1.3-candidate
+          path: rc/
+          retention-days: 7

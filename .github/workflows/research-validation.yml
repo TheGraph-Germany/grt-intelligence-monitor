@@ -1,0 +1,21 @@
+name: Research Intelligence validation
+on:
+  push:
+    branches: [grt-api-tester-v1]
+    paths: ['research-*', '.github/workflows/research-validation.yml']
+permissions:
+  contents: read
+jobs:
+  research:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: |
+          node --check research-core.js
+          node --check research-storage.js
+          node --check research-ui.js
+          node --check research-sync.js
+      - run: node --test research-core.test.js research-hypotheses.test.js research-sync.test.js

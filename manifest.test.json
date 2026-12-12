@@ -1,0 +1,22 @@
+{
+  "name": "GRT Intelligence Monitor V1.2 TEST",
+  "short_name": "GRT V1.2 TEST",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#101012",
+  "theme_color": "#101012",
+  "icons": [
+    {
+      "src": "icon-gold-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "icon-gold-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ],
+  "id": "./v1.2-test"
+}
