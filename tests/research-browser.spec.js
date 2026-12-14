@@ -83,3 +83,28 @@ test('V1.4 read-only sync preserves local data and clears token',async({page})=>
  await page.reload();await expect(page.locator('#research-count')).toContainText('1 gespeichert');
  await expect(page.locator('#research-sync-token')).toHaveValue('');
 });
+
+test('V1.4.3 memory-only session expires and clears on logout or denial',async({page})=>{
+ let calls=0,denied=false;
+ await page.clock.install();
+ await page.route('https://grt-research-sync-test.thegraphgermany-eth.workers.dev/v1/reports',async route=>{
+ const headers={'access-control-allow-origin':'*','access-control-allow-headers':'authorization','access-control-allow-methods':'GET, OPTIONS'};
+ if(route.request().method()==='OPTIONS')return route.fulfill({status:204,headers});
+ calls++;expect(route.request().headers().authorization).toBe('Bearer synthetic-session-token');
+ return route.fulfill({status:denied?401:200,headers,json:{schema_version:1,reports:[]}});
+ });
+ await page.goto('http://localhost:8765/research-intelligence.html');
+ await expect(page.locator('#research-status')).toContainText('Lokales Archiv geladen');
+ const start=async(auto=false)=>{await page.locator('#research-session').check();if(auto)await page.locator('#research-auto').check();await page.locator('#research-sync-token').fill('synthetic-session-token');await page.locator('#research-sync').click();await expect(page.locator('#research-sync')).toBeEnabled()};
+ await expect(page.locator('#research-session')).not.toBeChecked();
+ await start(true);expect(calls).toBe(1);
+ await expect(page.locator('#research-last-sync')).toContainText('Letzte erfolgreiche');
+ await expect(page.locator('#research-sync-token')).toHaveValue('');
+ await page.clock.fastForward(300000);await expect.poll(()=>calls).toBe(2);await expect(page.locator('#research-sync')).toBeEnabled();
+ await page.clock.fastForward(1800000);await expect(page.locator('#research-session')).not.toBeChecked();
+ const expiredCalls=calls;await page.locator('#research-sync').click();await expect(page.locator('#research-status')).toContainText('Bitte READER_TOKEN');expect(calls).toBe(expiredCalls);
+ await start();await page.locator('#research-session-end').click();await page.locator('#research-sync').click();await expect(page.locator('#research-status')).toContainText('Bitte READER_TOKEN');
+ await start();denied=true;await page.locator('#research-sync').click();await expect(page.locator('#research-status')).toContainText('HTTP 401');await expect(page.locator('#research-session')).not.toBeChecked();
+ denied=false;await start();await page.reload();await expect(page.locator('#research-status')).toContainText('Lokales Archiv geladen');await expect(page.locator('#research-session')).not.toBeChecked();await page.locator('#research-sync').click();await expect(page.locator('#research-status')).toContainText('Bitte READER_TOKEN');
+ expect(await page.evaluate(()=>JSON.stringify([Object.entries(localStorage),Object.entries(sessionStorage)]))).not.toContain('synthetic-session-token');
+});
