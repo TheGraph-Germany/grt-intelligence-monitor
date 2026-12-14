@@ -1,6 +1,9 @@
 name: Protected research transfer smoke test
 on:
   workflow_dispatch:
+  push:
+    branches: [grt-api-tester-v1]
+    paths: ['.github/workflows/research-transfer-smoke.yml']
 permissions:
   contents: read
 jobs:
