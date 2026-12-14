@@ -1,0 +1,10 @@
+'use strict';
+const test=require('node:test'),assert=require('node:assert/strict');
+const {convertReport}=require('./research-transfer.js');
+const {mergeReports}=require('./research-core.js');
+const fixture={run_id:'synthetic-run',automation_id:'synthetic-task',revision:1,type:'technical',report_date:'2026-12-14',title:'Synthetic only',content_text:'  Original\n**Text**\n',content_truncated:false,sources:[{url:'https://example.com/'}]};
+test('preserves original text and provenance',()=>{const r=convertReport(fixture).reports[0];assert.equal(r.body,fixture.content_text);assert.equal(r.id,fixture.run_id);assert.equal(r.origin,'Automation synthetic-task / Run synthetic-run');assert.equal(r.sources[0].publication_date,null)});
+test('identical retry is duplicate',()=>{const a=convertReport(fixture).reports;assert.equal(mergeReports(a,convertReport(fixture).reports).duplicates,1)});
+test('rejects truncated or unconfirmed reports',()=>{for(const v of [true,undefined])assert.throws(()=>convertReport({...fixture,content_truncated:v}))});
+test('rejects invalid provenance, date, sources and revision',()=>{for(const patch of [{run_id:''},{automation_id:''},{report_date:'2026-02-30'},{sources:undefined},{sources:[{url:'http://example.com'}]},{revision:0}])assert.throws(()=>convertReport({...fixture,...patch}))});
+test('empty source list is preserved without invention',()=>assert.deepEqual(convertReport({...fixture,sources:[]}).reports[0].sources,[]));
