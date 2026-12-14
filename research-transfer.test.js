@@ -8,3 +8,12 @@ test('identical retry is duplicate',()=>{const a=convertReport(fixture).reports;
 test('rejects truncated or unconfirmed reports',()=>{for(const v of [true,undefined])assert.throws(()=>convertReport({...fixture,content_truncated:v}))});
 test('rejects invalid provenance, date, sources and revision',()=>{for(const patch of [{run_id:''},{automation_id:''},{report_date:'2026-02-30'},{sources:undefined},{sources:[{url:'http://example.com'}]},{revision:0}])assert.throws(()=>convertReport({...fixture,...patch}))});
 test('empty source list is preserved without invention',()=>assert.deepEqual(convertReport({...fixture,sources:[]}).reports[0].sources,[]));
+
+const {extractArchive}=require('./research-transfer.js');
+const archive={archive_format:1,type:'technical',report_date:'2026-12-14',revision:1,title:'Synthetic Archivfassung',body:'Synthetic only',sources:[]};
+const marked=a=>'GRT_ARCHIVE_BEGIN\n'+JSON.stringify(a)+'\nGRT_ARCHIVE_END\n';
+const meta={run_id:'synthetic-run',automation_id:'synthetic-task',expected_type:'technical',expected_date:'2026-12-14',is_failure_message:false,content_truncated:true};
+test('complete archive survives truncated subsequent analysis',()=>{const r=extractArchive({...meta,content_text:marked(archive)+'Partial analysis'}).reports[0];assert.equal(r.body,archive.body);assert.match(r.origin,/keine Originalkopie/)});
+test('rejects missing or ambiguous markers',()=>{for(const content_text of [marked(archive).replace('GRT_ARCHIVE_END',''),marked(archive)+marked(archive),'prefix\n'+marked(archive)])assert.throws(()=>extractArchive({...meta,content_text}))});
+test('rejects wrong type, date, format and oversized archive',()=>{for(const patch of [{type:'fundamental'},{report_date:'2026-12-13'},{archive_format:2},{body:'x'.repeat(10001)}])assert.throws(()=>extractArchive({...meta,content_text:marked({...archive,...patch})}))});
+test('rejects failed run',()=>assert.throws(()=>extractArchive({...meta,is_failure_message:true,content_text:marked(archive)})));
