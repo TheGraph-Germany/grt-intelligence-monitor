@@ -18,6 +18,6 @@ jobs:
         env:
           GRT_WRITER_TOKEN: ${{ secrets.GRT_WRITER_TOKEN }}
           GRT_READER_TOKEN: ${{ secrets.GRT_READER_TOKEN }}
-          GRT_BRIDGE_TOKEN: ${{ secrets.GRT_BRIDGE_TOKEN }}
+          GRT_BRIDGE_TOKEN: ${{ secrets.BRIDGE_TOKEN }}
         run: |
           node -e 'const a={archive_format:1,type:"technical",report_date:"2026-12-14",revision:1,title:"SYSTEMTEST Archivfassung",body:"Synthetischer Pipeline-Test. Keine realen Marktdaten.",sources:[]}; console.log(JSON.stringify({run_id:"pipeline-smoke-"+process.env.GITHUB_RUN_ID,automation_id:"synthetic-ci",expected_type:a.type,expected_date:a.report_date,is_failure_message:false,content_text:"GRT_ARCHIVE_BEGIN\n"+JSON.stringify(a)+"\nGRT_ARCHIVE_END"}))' | node research-pipeline.js --live-test
