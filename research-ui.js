@@ -39,3 +39,29 @@ lock(true);refresh().then(()=>status('Lokales Archiv geladen.')).catch(e=>status
 for(const id of ['research-query','research-type','research-from','research-to'])el(id).addEventListener('input',render);
 el('research-file').addEventListener('change',async e=>{if(busy)return;lock(true);try{const f=e.target.files[0];if(!f)return;if(f.size>85000000)throw Error('Datei zu groß');const r=await importResearchBackup(JSON.parse(await f.text()));await refresh();await renderHypotheses();status(r.added+' hinzugefügt · '+r.duplicates+' Duplikate · '+r.total+' gespeichert')}catch(err){status('Import fehlgeschlagen: '+err.message)}finally{e.target.value='';lock(false)}});
 el('research-export').addEventListener('click',async()=>{if(busy)return;lock(true);try{const a=await exportResearchBackup();const url=URL.createObjectURL(new Blob([JSON.stringify(a,null,2)],{type:'application/json'}));const link=document.createElement('a');link.href=url;link.download='grt-research-backup-'+new Date().toISOString().replace(/[:.]/g,'-')+'.json';link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);status('Export vorbereitet.')}catch(e){status('Export fehlgeschlagen: '+e.message)}finally{lock(false)}});
+
+ // V1.4: manual, read-only sync; token is never persisted.
+ const syncPanel=document.createElement('section');
+ syncPanel.className='card';
+ el('research-status').before(syncPanel);
+ add(syncPanel,'h2','V1.4 – Geschützte Synchronisierung');
+ const syncLabel=add(syncPanel,'label','READER_TOKEN (nur für diesen Abruf)');
+ const syncToken=document.createElement('input');
+ syncToken.type='password';syncToken.autocomplete='off';syncToken.spellcheck=false;syncToken.id='research-sync-token';syncLabel.append(syncToken);
+ const syncButton=add(syncPanel,'button','Berichte synchronisieren');syncButton.type='button';syncButton.id='research-sync';
+ syncButton.addEventListener('click',async()=>{
+ if(busy)return;
+ const token=syncToken.value.trim();syncToken.value='';
+ if(!token){status('Bitte READER_TOKEN eingeben.');return}
+ lock(true);syncButton.disabled=true;syncToken.disabled=true;
+ try{
+ const response=await fetch('https://grt-research-sync-test.thegraphgermany-eth.workers.dev/v1/reports',{headers:{Authorization:'Bearer '+token},cache:'no-store',credentials:'omit',redirect:'error',signal:AbortSignal.timeout(30000)});
+ if(!response.ok)throw Error('HTTP '+response.status);
+ const raw=await response.text();if(new Blob([raw]).size>20000000)throw Error('Antwort zu groß');
+ const envelope=JSON.parse(raw);
+ const result=await importResearch({schema_version:envelope.schema_version,reports:envelope.reports});
+ await refresh();await renderHypotheses();
+ status('Synchronisiert: '+result.added+' hinzugefügt · '+result.duplicates+' Duplikate · '+result.total+' gespeichert');
+ }catch(e){status('Synchronisierung fehlgeschlagen: '+e.message)}
+ finally{syncToken.value='';syncToken.disabled=false;syncButton.disabled=false;lock(false)}
+ });
