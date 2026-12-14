@@ -1,4 +1,4 @@
-name: Build isolated V1.4 candidate
+name: Build isolated V1.4.3 candidate
 on:
   push:
     branches: [grt-api-tester-v1]
@@ -30,11 +30,11 @@ jobs:
           from pathlib import Path
           import json,re
           m=json.loads(Path('manifest.test.json').read_text())
-          m.update(name='GRT Intelligence Monitor V1.4 TEST',short_name='GRT V1.4 TEST',id='./v1.3-test')
+          m.update(name='GRT Intelligence Monitor V1.4.3 TEST',short_name='GRT V1.4.3 TEST',id='./v1.3-test')
           Path('rc/manifest.json').write_text(json.dumps(m))
           for name in ('app.js','market-intelligence.js','research-storage.js','sw.js','index.html'):
               p=Path('rc')/name
-              s=p.read_text().replace('grt-market-intelligence','grt-v13rc-market').replace('grt-intelligence','grt-v13rc-legacy').replace('grt-research-v13','grt-v13rc-research').replace("k.startsWith('grt-')","k.startsWith('grt-v13rc-')").replace('grt-v1.3-dev-research2','grt-v13rc-cache-'+__import__('os').environ['GITHUB_SHA'][:12]).replace('V1.0','V1.4 RC TEST')
+              s=p.read_text().replace('grt-market-intelligence','grt-v13rc-market').replace('grt-intelligence','grt-v13rc-legacy').replace('grt-research-v13','grt-v13rc-research').replace("k.startsWith('grt-')","k.startsWith('grt-v13rc-')").replace('grt-v1.3-dev-research2','grt-v13rc-cache-'+__import__('os').environ['GITHUB_SHA'][:12]).replace('V1.0','V1.4.3 RC TEST')
               p.write_text(s)
           assets=re.search(r'const ASSETS=\[(.*?)\]',Path('rc/sw.js').read_text()).group(1)
           for asset in re.findall(r"'([^']+)'",assets):
@@ -43,6 +43,6 @@ jobs:
           printf '%s\n' 'TEST ONLY. Separate HTTPS origin required. No private reports included. No production deployment. Candidate requires manual acceptance.' > rc/TEST-README.txt
       - uses: actions/upload-artifact@v4
         with:
-          name: grt-v1.4-candidate
+          name: grt-v1.4.3-candidate
           path: rc/
           retention-days: 7
