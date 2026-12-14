@@ -61,3 +61,25 @@ test('hypothesis assessment persists offline',async({page,context})=>{
  await page.locator('#hypotheses summary').click();
  await expect(page.locator('#hypotheses')).toContainText('Synthetic evidence note');
 });
+
+test('V1.4 read-only sync preserves local data and clears token',async({page})=>{
+ const report={id:'synthetic-sync',revision:1,type:'fundamental',report_date:'2026-12-14',title:'SYNTHETIC SYNC',body:'Synthetic only',origin:'test fixture',sources:[]};
+ let mode='ok';
+ await page.route('https://grt-research-sync-test.thegraphgermany-eth.workers.dev/v1/reports',async route=>{
+ const req=route.request(),headers={'access-control-allow-origin':'*','access-control-allow-headers':'authorization','access-control-allow-methods':'GET, OPTIONS'};
+ if(req.method()==='OPTIONS')return route.fulfill({status:204,headers});
+ expect(req.method()).toBe('GET');expect(req.headers().authorization).toBe('Bearer synthetic-token');
+ return route.fulfill({status:mode==='denied'?401:200,headers,json:{schema_version:1,reports:[mode==='conflict'?{...report,body:'conflict'}:report]}});
+ });
+ await page.goto('http://localhost:8765/research-intelligence.html');
+ await expect(page.locator('#research-status')).toContainText('Lokales Archiv geladen');
+ const sync=async()=>{await page.locator('#research-sync-token').fill('synthetic-token');await page.locator('#research-sync').click()};
+ await sync();await expect(page.locator('#research-status')).toContainText('1 hinzugefügt');
+ await expect(page.locator('#research-sync-token')).toHaveValue('');
+ await sync();await expect(page.locator('#research-status')).toContainText('1 Duplikate');
+ mode='denied';await sync();await expect(page.locator('#research-status')).toContainText('HTTP 401');
+ mode='conflict';await sync();await expect(page.locator('#research-status')).toContainText('Versionskonflikt');
+ expect((await page.evaluate(()=>exportResearch())).reports).toHaveLength(1);
+ await page.reload();await expect(page.locator('#research-count')).toContainText('1 gespeichert');
+ await expect(page.locator('#research-sync-token')).toHaveValue('');
+});
