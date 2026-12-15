@@ -60,20 +60,23 @@ el('research-export').addEventListener('click',async()=>{if(busy)return;lock(tru
  const end=add(syncPanel,'button','Sitzung beenden');end.type='button';end.id='research-session-end';
  const last=add(syncPanel,'p','Noch keine Synchronisierung in dieser Sitzung.');last.id='research-last-sync';
  const remaining=add(syncPanel,'p','Keine aktive Sitzung.');remaining.id='research-session-remaining';
- let sessionToken='',expires=0,controller=null;
+ const next=add(syncPanel,'p','Automatischer Abruf deaktiviert.');next.id='research-next-sync';
+ let sessionToken='',expires=0,controller=null,nextDue=0;
+ function showNext(){next.textContent=!auto.checked?'Automatischer Abruf deaktiviert.':!sessionToken?'Automatischer Abruf wartet auf Anmeldung.':nextDue>=expires?'Kein weiterer Abruf vor Sitzungsende.':Date.now()>=nextDue?'Automatischer Abruf fällig – wartet auf sichtbare App, Verbindung oder freien Abruf.':'Nächster automatischer Abruf frühestens: '+new Date(nextDue).toLocaleTimeString('de-DE')}
  function showRemaining(){const seconds=Math.max(0,Math.ceil((expires-Date.now())/1000));remaining.textContent=sessionToken?'Sitzung verbleibend: '+Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0')+' Min.':'Keine aktive Sitzung.'}
- function clearSession(){sessionToken='';expires=0;syncToken.value='';remember.checked=false;auto.checked=false;auto.disabled=true;controller?.abort();showRemaining()}
+ function clearSession(){sessionToken='';expires=0;nextDue=0;syncToken.value='';remember.checked=false;auto.checked=false;auto.disabled=true;controller?.abort();showRemaining();showNext()}
  remember.addEventListener('change',()=>{auto.disabled=!remember.checked;if(!remember.checked)clearSession()});
+ auto.addEventListener('change',()=>{nextDue=auto.checked?Date.now()+300000:0;showNext()});
  end.addEventListener('click',()=>{clearSession();status('Sitzung beendet.')});
  window.addEventListener('pagehide',clearSession);
- setInterval(()=>{if(sessionToken&&Date.now()>=expires)clearSession();showRemaining()},1000);
- setInterval(()=>{if(auto.checked&&sessionToken&&Date.now()<expires&&document.visibilityState==='visible'&&navigator.onLine&&!busy)sync(true)},300000);
+ setInterval(()=>{if(sessionToken&&Date.now()>=expires)clearSession();showRemaining();showNext();if(auto.checked&&sessionToken&&nextDue&&Date.now()>=nextDue&&document.visibilityState==='visible'&&navigator.onLine&&!busy)sync(true)},1000);
  async function sync(automatic=false){
  if(busy)return;
  if(sessionToken&&Date.now()>=expires)clearSession();
  const entered=syncToken.value.trim(),token=entered||sessionToken;syncToken.value='';
  if(!token){if(!automatic)status('Bitte READER_TOKEN eingeben.');return}
  if(entered&&remember.checked){sessionToken=entered;expires=Date.now()+1800000;showRemaining()}
+ if(auto.checked&&sessionToken)nextDue=Date.now()+300000;showNext();
  lock(true);syncButton.disabled=true;syncToken.disabled=true;controller=new AbortController();
  const signal=AbortSignal.any([controller.signal,AbortSignal.timeout(30000)]);
  try{
