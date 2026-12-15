@@ -98,10 +98,18 @@ test('V1.4.3 memory-only session expires and clears on logout or denial',async({
  const start=async(auto=false)=>{await page.locator('#research-session').check();if(auto)await page.locator('#research-auto').check();await page.locator('#research-sync-token').fill('synthetic-session-token');await page.locator('#research-sync').click();await expect(page.locator('#research-sync')).toBeEnabled()};
  await expect(page.locator('#research-session')).not.toBeChecked();
  await start(true);expect(calls).toBe(1);
+ await expect(page.locator('#research-session-remaining')).toContainText('Sitzung verbleibend:');
+ await expect(page.locator('#research-next-sync')).toContainText('Nächster automatischer Abruf frühestens:');
+ await expect(page.locator('header')).toContainText('V1.4.4');
+ expect(await page.evaluate(()=>sourceName('https://github.com/graphprotocol/graph-node',null))).toBe('GitHub – graphprotocol/graph-node');
+ expect(await page.evaluate(()=>sourceName('https://www.sec.gov/news',null))).toBe('SEC · /news');
+ expect(await page.evaluate(()=>sourceName('https://example.com/a','Originaltitel'))).toBe('Originaltitel');
  await expect(page.locator('#research-last-sync')).toContainText('Letzte erfolgreiche');
  await expect(page.locator('#research-sync-token')).toHaveValue('');
  await page.clock.fastForward(300000);await expect.poll(()=>calls).toBe(2);await expect(page.locator('#research-sync')).toBeEnabled();
  await page.clock.fastForward(1800000);await expect(page.locator('#research-session')).not.toBeChecked();
+ await expect(page.locator('#research-session-remaining')).toHaveText('Keine aktive Sitzung.');
+ await expect(page.locator('#research-next-sync')).toHaveText('Automatischer Abruf deaktiviert.');
  const expiredCalls=calls;await page.locator('#research-sync').click();await expect(page.locator('#research-status')).toContainText('Bitte READER_TOKEN');expect(calls).toBe(expiredCalls);
  await start();await page.locator('#research-session-end').click();await page.locator('#research-sync').click();await expect(page.locator('#research-status')).toContainText('Bitte READER_TOKEN');
  await start();denied=true;await page.locator('#research-sync').click();await expect(page.locator('#research-status')).toContainText('HTTP 401');await expect(page.locator('#research-session')).not.toBeChecked();
