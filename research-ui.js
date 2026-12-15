@@ -4,7 +4,13 @@ let reports=[],busy=true;
 const status=s=>el('research-status').textContent=s;
 const lock=v=>{busy=v;el('research-file').disabled=v;el('research-export').disabled=v};
 function add(parent,tag,text){const n=document.createElement(tag);n.textContent=text;parent.append(n);return n}
-function sourceName(url,title){if(title)return title;const u=new URL(url),host=u.hostname;if(host==='github.com'&&u.pathname.startsWith('/graphprotocol'))return 'GitHub – The Graph Protokollentwicklung';if(host==='github.com'&&u.pathname.startsWith('/TheGraph-Germany/grt-intelligence-monitor'))return 'GitHub – Intelligence Monitor';return ({'docs.cdp.coinbase.com':'Coinbase – API-Dokumentation','docs.kraken.com':'Kraken – API-Dokumentation','www.okx.com':'OKX','data.binance.vision':'Binance – Datenarchiv','github.com':'GitHub','thegraph.com':'The Graph','forum.thegraph.com':'The Graph Forum'})[host]||host}
+function sourceName(url,title){
+ if(title)return title;
+ const u=new URL(url),host=u.hostname,path=u.pathname.replace(/\/$/,'');
+ const names={'docs.cdp.coinbase.com':'Coinbase – API-Dokumentation','docs.kraken.com':'Kraken – API-Dokumentation','www.okx.com':'OKX','data.binance.vision':'Binance – Datenarchiv','thegraph.com':'The Graph','forum.thegraph.com':'The Graph Forum','reo.thegraph.com':'The Graph REO','www.dtcc.com':'DTCC','www.sec.gov':'SEC','www.esma.europa.eu':'ESMA','dune.com':'Dune','etherscan.io':'Etherscan','arbiscan.io':'Arbiscan'};
+ if(host==='github.com'){const parts=path.split('/').filter(Boolean);return 'GitHub'+(parts.length?' – '+parts.join('/'):'')+u.search}
+ return (names[host]||host)+(path?' · '+path:'')+u.search;
+}
 function renderReportBody(parent,body){
  const root=document.createElement('div');root.style.overflowWrap='anywhere';parent.append(root);
  const lines=body.split(/\r?\n/);let i=0;
@@ -26,7 +32,7 @@ function render(){
  for(const r of rows.slice(0,100)){
  const card=document.createElement('details');card.className='card';target.append(card);
  add(card,'summary',r.report_date+' · '+r.title+' · V'+r.revision);
- add(card,'p',r.type+' · Herkunft: '+r.origin);
+ add(card,'p',(r.type==='technical'?'Technisch':'Fundamental')+' · Herkunft: '+r.origin);
  renderReportBody(card,r.body);
  add(card,'h3','Quellen');if(!r.sources.length)add(card,'p','Keine Quellen angegeben');
  for(const s of r.sources){const a=add(card,'a',sourceName(s.url,s.title));a.href=s.url;a.target='_blank';a.rel='noopener noreferrer';a.style.display='block';a.style.overflowWrap='anywhere';if(s.publication_date)add(card,'small',s.publication_date)}
