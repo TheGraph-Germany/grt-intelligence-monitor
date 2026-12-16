@@ -17,3 +17,7 @@ test('complete archive survives truncated subsequent analysis',()=>{const r=extr
 test('rejects missing or ambiguous markers',()=>{for(const content_text of [marked(archive).replace('GRT_ARCHIVE_END',''),marked(archive)+marked(archive),'prefix\n'+marked(archive)])assert.throws(()=>extractArchive({...meta,content_text}))});
 test('rejects wrong type, date, format and oversized archive',()=>{for(const patch of [{type:'fundamental'},{report_date:'2026-12-13'},{archive_format:2},{body:'x'.repeat(10001)}])assert.throws(()=>extractArchive({...meta,content_text:marked({...archive,...patch})}))});
 test('rejects failed run',()=>assert.throws(()=>extractArchive({...meta,is_failure_message:true,content_text:marked(archive)})));
+
+const wrapped=marked(archive).replace('GRT_ARCHIVE_BEGIN','<escape>GRT_ARCHIVE_BEGIN').replace('GRT_ARCHIVE_END','GRT_ARCHIVE_END</escape>');
+test('accepts paired presentation wrapper and preserves archive exactly',()=>assert.deepEqual(extractArchive({...meta,content_text:wrapped+'Partial analysis'}),extractArchive({...meta,content_text:marked(archive)})));
+test('rejects incomplete or repeated presentation wrappers',()=>{for(const content_text of [wrapped.replace('</escape>',''),wrapped.replace('<escape>',''),wrapped+wrapped,wrapped+marked(archive),'<other>'+marked(archive)])assert.throws(()=>extractArchive({...meta,content_text}))});
