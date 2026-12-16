@@ -11,6 +11,12 @@ function convertReport(input){
 function extractArchive(input){
  if(!input||typeof input.content_text!=='string'||input.is_failure_message!==false)throw Error('Kein bestätigter Bericht');
  const lines=input.content_text.split(/\r?\n/);
+ // Accept only the observed paired presentation wrapper, not arbitrary markup.
+ if(lines[0]==='<escape>GRT_ARCHIVE_BEGIN'){
+ const wrappedEnd=lines.indexOf('GRT_ARCHIVE_END</escape>');
+ if(wrappedEnd<1||lines.lastIndexOf('GRT_ARCHIVE_END</escape>')!==wrappedEnd||lines.lastIndexOf('<escape>GRT_ARCHIVE_BEGIN')!==0)throw Error('Archivhülle ungültig');
+ lines[0]='GRT_ARCHIVE_BEGIN';lines[wrappedEnd]='GRT_ARCHIVE_END';
+ }
  const start=lines.indexOf('GRT_ARCHIVE_BEGIN'),end=lines.indexOf('GRT_ARCHIVE_END');
  if(start!==0||end<=start||lines.lastIndexOf('GRT_ARCHIVE_BEGIN')!==start||lines.lastIndexOf('GRT_ARCHIVE_END')!==end)throw Error('Archivmarkierung ungültig');
  if(lines.slice(start,end+1).join('\n').length>10000)throw Error('Archivblock zu groß');
