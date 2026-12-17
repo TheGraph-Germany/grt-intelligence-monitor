@@ -1,0 +1,53 @@
+name: Telegram private smoke test
+on:
+  push:
+    branches: [grt-api-tester-v1]
+    paths: ['.github/workflows/telegram-smoke-test.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  smoke:
+    if: github.ref == 'refs/heads/grt-api-tester-v1'
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Verify bot and optionally send to explicitly configured private chat
+        env:
+          BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import os, json, urllib.request, urllib.parse
+          token = os.environ.get("BOT_TOKEN", "")
+          chat = os.environ.get("CHAT_ID", "")
+          def api(method, params=None):
+              try:
+                  req = urllib.request.Request(
+                      "https://api.telegram.org/bot" + token + "/" + method,
+                      data=urllib.parse.urlencode(params or {}).encode())
+                  with urllib.request.urlopen(req, timeout=15) as response:
+                      result = json.load(response)
+                  if result.get("ok") is not True:
+                      raise ValueError()
+                  return result["result"]
+              except Exception:
+                  raise SystemExit("Telegram API request failed; details suppressed to protect credentials.") from None
+          if not token:
+              raise SystemExit("Missing TELEGRAM_BOT_TOKEN")
+          bot = api("getMe")
+          if bot.get("username", "").lower() != "grtgermanyintelligencebot":
+              raise SystemExit("Unexpected bot identity")
+          print("Bot identity verified.")
+          if not chat:
+              print("Delivery skipped: configure TELEGRAM_CHAT_ID first.")
+          else:
+              if not chat.isascii() or not chat.isdecimal():
+                  raise SystemExit("Only positive private chat IDs accepted")
+              target = api("getChat", {"chat_id": chat})
+              if target.get("type") != "private":
+                  raise SystemExit("Target is not a private chat")
+              api("sendMessage", {"chat_id": chat, "text": "GRT Intelligence Monitor: privater Telegram-Nachrichtentest erfolgreich."})
+              print("Telegram accepted test message.")
+          PY

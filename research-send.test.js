@@ -1,0 +1,11 @@
+'use strict';
+const test=require('node:test'),assert=require('node:assert/strict');
+const {sendReports}=require('./research-send.js');
+const token='synthetic-test-token-not-real-00000000';
+const envelope={schema_version:1,reports:[{id:'synthetic',revision:1,type:'technical',report_date:'2026-12-14',title:'Synthetic',body:'Fixture',origin:'Test',sources:[]}]};
+const response=(status,ack={accepted:1})=>({status,ok:status>=200&&status<300,json:async()=>ack});
+test('POST uses fixed endpoint and bearer, returns only acknowledgement',async()=>{const r=await sendReports(envelope,{token,fetcher:async(url,o)=>{assert.equal(url,'https://grt-research-sync-test.thegraphgermany-eth.workers.dev/v1/reports');assert.equal(o.method,'POST');assert.equal(o.headers.Authorization,'Bearer '+token);assert.equal(o.redirect,'error');assert.equal(JSON.parse(o.body).reports[0].id,'synthetic');return response(200)}});assert.deepEqual(r,{accepted:1,attempts:1})});
+test('retry transient failures with identical body',async()=>{const bodies=[];const r=await sendReports(envelope,{token,sleep:async()=>{},fetcher:async(u,o)=>{bodies.push(o.body);return response(bodies.length===1?503:200)}});assert.equal(r.attempts,2);assert.equal(bodies[0],bodies[1])});
+test('do not retry authorization or conflict failures',async()=>{for(const status of [401,403,409]){let n=0;await assert.rejects(sendReports(envelope,{token,fetcher:async()=>{n++;return response(status)}}));assert.equal(n,1)}});
+test('reject missing credentials and invalid acknowledgement',async()=>{await assert.rejects(sendReports(envelope,{fetcher:async()=>assert.fail()}));await assert.rejects(sendReports(envelope,{token,fetcher:async()=>response(200,{accepted:0})}))});
+test('network retries bounded and errors sanitized',async()=>{let n=0;await assert.rejects(sendReports(envelope,{token,sleep:async()=>{},fetcher:async()=>{n++;throw Error(token)}}),{message:'Versandstatus unklar: Netzwerkfehler'});assert.equal(n,3)});

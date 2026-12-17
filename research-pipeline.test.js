@@ -1,0 +1,11 @@
+'use strict';
+const test=require('node:test'),assert=require('node:assert/strict');
+const {runPipeline}=require('./research-pipeline.js');
+const {extractArchive}=require('./research-transfer.js');
+const a={archive_format:1,type:'technical',report_date:'2026-12-14',revision:1,title:'Synthetic Archivfassung',body:'Synthetic fixture',sources:[]};
+const input={run_id:'synthetic-run',automation_id:'synthetic-task',expected_type:'technical',expected_date:a.report_date,is_failure_message:false,content_truncated:true,content_text:'GRT_ARCHIVE_BEGIN\n'+JSON.stringify(a)+'\nGRT_ARCHIVE_END\nPartial analysis'};
+const keys={writerToken:'synthetic-writer-000000000000000000',readerToken:'synthetic-reader-000000000000000000',bridgeToken:'synthetic-bridge-000000000000000000'};
+test('default validates without network or secrets',async()=>assert.deepEqual(await runPipeline(input,{fetcher:async()=>assert.fail()}),{status:'validated',count:1}));
+test('invalid input blocks every external call',async()=>await assert.rejects(runPipeline({...input,content_text:'incomplete'},{...keys,live:true,fetcher:async()=>assert.fail()})));
+test('complete pipeline with mocked storage and notification',async()=>{const calls=[];const result=await runPipeline(input,{...keys,live:true,fetcher:async(u,o)=>{calls.push(o.method);return {ok:true,status:200,json:async()=>u.endsWith('/notify')?{status:'sent'}:o.method==='GET'?extractArchive(input):{accepted:1}}}});assert.equal(result.status,'completed');assert.deepEqual(calls,['POST','GET','POST'])});
+test('notification uncertainty is not full success',async()=>{const result=await runPipeline(input,{...keys,live:true,fetcher:async(u,o)=>({ok:true,status:200,json:async()=>u.endsWith('/notify')?{status:'uncertain'}:o.method==='GET'?extractArchive(input):{accepted:1}})});assert.equal(result.status,'stored_notification_unconfirmed')});

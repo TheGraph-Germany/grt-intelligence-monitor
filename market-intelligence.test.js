@@ -1,0 +1,10 @@
+const test=require('node:test');
+const assert=require('node:assert/strict');
+const {parseArchive}=require('./market-intelligence.js');
+const spot={market:'spot',venue:'kraken',pair:'GRT/USD',close:'0.018',timestamp:'2026-12-11T12:00:00+00:00',source:'fixture'};
+const funding={market:'swap',metric:'funding',venue:'okx',pair:'GRT-USDT-SWAP',unit:'fraction',value:'-0.0001',timestamp:spot.timestamp,source:'fixture'};
+const archive=(records=[spot],derivatives=[funding])=>({schema_version:1,records,derivatives});
+test('separate spot and funding, convert funding to percent',()=>{const g=parseArchive(archive());assert.equal(g.size,2);assert.equal(g.get('kraken · GRT/USD · Schlusskurs')[0].v,0.018);assert.equal(g.get('okx · GRT-USDT-SWAP · Funding %')[0].v,-0.01)});
+test('reject duplicate, invalid price and non-UTC timestamp',()=>{assert.throws(()=>parseArchive(archive([spot,spot])));assert.throws(()=>parseArchive(archive([{...spot,close:'-1'}])));assert.throws(()=>parseArchive(archive([{...spot,timestamp:'2026-12-11T12:00:00+01:00'}])))});
+test('exclude unverified OI',()=>{assert.equal(parseArchive(archive([],[{metric:'aggregate_oi',unit:'unverified'}])).size,0)});
+test('sort timestamps',()=>{const g=parseArchive(archive([{...spot,timestamp:'2026-12-11T13:00:00+00:00'},spot],[]));assert.equal(g.values().next().value[0].t,Date.parse(spot.timestamp))});

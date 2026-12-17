@@ -1,0 +1,23 @@
+name: GRT API Connection Tester
+on:
+  workflow_dispatch:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'tools/api_probe.py'
+      - '.github/workflows/grt-api-probe.yml'
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Probe public APIs
+        run: python3 tools/api_probe.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: grt-api-probe-report
+          path: api-probe-report.json
+          retention-days: 7

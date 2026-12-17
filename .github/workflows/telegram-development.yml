@@ -1,0 +1,69 @@
+name: Telegram development notifications
+on:
+  workflow_run:
+    workflows: ["GRT API Probe"]
+    types: [completed]
+    branches: [grt-api-tester-v1]
+  push:
+    branches: [grt-api-tester-v1]
+    paths: ['.github/workflows/telegram-development.yml']
+permissions:
+  contents: read
+jobs:
+  notify:
+    if: github.event_name == 'push' || (github.event.workflow_run.head_branch == 'grt-api-tester-v1' && github.event.workflow_run.head_repository.full_name == github.repository)
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    concurrency:
+      group: telegram-notify-${{ github.event.workflow_run.id || github.run_id }}
+      cancel-in-progress: false
+    steps:
+      - name: Restore notification reservation
+        id: reservation
+        uses: actions/cache/restore@v4
+        with:
+          path: .telegram-reservation
+          key: telegram-notified-v1-${{ github.event.workflow_run.id || github.run_id }}
+      - name: Reserve event before delivery
+        if: steps.reservation.outputs.cache-hit != 'true'
+        run: mkdir -p .telegram-reservation && touch .telegram-reservation/reserved
+      - name: Persist reservation
+        if: steps.reservation.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: .telegram-reservation
+          key: telegram-notified-v1-${{ github.event.workflow_run.id || github.run_id }}
+      - name: Send private notification
+        if: steps.reservation.outputs.cache-hit != 'true'
+        env:
+          BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          EVENT_KIND: ${{ github.event_name }}
+          RESULT: ${{ github.event.workflow_run.conclusion }}
+          RUN_ID: ${{ github.event.workflow_run.id || github.run_id }}
+          REPO: ${{ github.repository }}
+        run: |
+          python3 - <<'PY'
+          import os, json, urllib.request, urllib.parse
+          token, chat = os.environ.get("BOT_TOKEN",""), os.environ.get("CHAT_ID","")
+          if not token or not chat.isascii() or not chat.isdecimal():
+              raise SystemExit("Missing credentials or invalid private chat ID")
+          def api(method, params=None):
+              try:
+                  req = urllib.request.Request("https://api.telegram.org/bot"+token+"/"+method, data=urllib.parse.urlencode(params or {}).encode())
+                  with urllib.request.urlopen(req, timeout=15) as response:
+                      data = json.load(response)
+                  if data.get("ok") is not True:
+                      raise ValueError()
+                  return data["result"]
+              except Exception:
+                  raise SystemExit("Telegram request failed; credentials suppressed") from None
+          if api("getMe").get("username","").lower() != "grtgermanyintelligencebot":
+              raise SystemExit("Unexpected bot identity")
+          if api("getChat", {"chat_id":chat}).get("type") != "private":
+              raise SystemExit("Private chat required")
+          status = os.environ["RESULT"] or "Pilot-Test"
+          link = "https://github.com/"+os.environ["REPO"]+"/actions/runs/"+os.environ["RUN_ID"]
+          api("sendMessage", {"chat_id":chat,"text":"GRT Intelligence Monitor – Entwicklungszweig\nCI-Status: "+status+"\n"+link})
+          print("Telegram accepted notification.")
+          PY
