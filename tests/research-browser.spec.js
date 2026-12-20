@@ -27,10 +27,12 @@ test('synthetic research archive survives conflicts and offline navigation',asyn
  await page.goto('http://localhost:8765/research-intelligence');await expect(page.locator('#research-count')).toContainText('1 gespeichert');
 });
 
-test('hypothesis assessment persists offline',async({page,context})=>{
- await page.goto('http://localhost:8765/');
- await page.evaluate(async()=>{await navigator.serviceWorker.ready;if(!navigator.serviceWorker.controller)await new Promise(r=>navigator.serviceWorker.addEventListener('controllerchange',r,{once:true}))});
- await page.getByRole('link',{name:'Research Intelligence – V1.3 Test'}).click();
+test('direct research entry installs offline shell and hypothesis assessment persists offline',async({page,context})=>{
+ // Fresh test context: no previous dashboard navigation or service worker registration.
+ await page.goto('http://localhost:8765/research-intelligence.html');
+ await expect(page.locator('#research-status')).toContainText('Lokales Archiv geladen');
+ await expect(page.locator('#research-offline-status')).toHaveText('Offline-Start vorbereitet.',{timeout:30000});
+ expect(await page.evaluate(()=>new URL(navigator.serviceWorker.controller.scriptURL).pathname)).toBe('/sw.js');
  const report={id:'synthetic-h-report',revision:1,type:'fundamental',report_date:'2026-12-11',title:'SYNTHETIC EVIDENCE',body:'Synthetic fixture only',origin:'synthetic test',sources:[]};
  await page.locator('#research-file').setInputFiles({name:'synthetic.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify({schema_version:1,reports:[report]}))});
  await expect(page.locator('#research-status')).toContainText('1 hinzugefügt');
@@ -57,9 +59,16 @@ test('hypothesis assessment persists offline',async({page,context})=>{
  expect(await p.evaluate(()=>exportResearchBackup())).toEqual(backup);
  }finally{await fresh.close()}
  await context.setOffline(true);await page.reload();
+ await expect(page.locator('#research-offline-status')).toHaveText('Offline-Start vorbereitet.');
+ await expect(page.locator('#research-count')).toContainText('1 gespeichert');
  await expect(page.locator('#hypotheses summary')).toContainText('Synthetic hypothesis');
  await page.locator('#hypotheses summary').click();
+ await expect(page.locator('#hypotheses')).toContainText('Status: gestützt');
+ await expect(page.locator('#hypotheses')).toContainText('Synthetic assessment');
  await expect(page.locator('#hypotheses')).toContainText('Synthetic evidence note');
+ expect(await page.evaluate(()=>exportResearchBackup())).toEqual(backup);
+ await page.goto('http://localhost:8765/research-intelligence');
+ await expect(page.locator('#hypotheses summary')).toContainText('Synthetic hypothesis');
 });
 
 test('V1.4 read-only sync preserves local data and clears token',async({page})=>{

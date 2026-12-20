@@ -1,4 +1,4 @@
-const CACHE='grt-v1.3-dev-research3';
+const CACHE='grt-v1.3-dev-research4';
 const BASE=new URL(self.registration.scope);
 const url=p=>new URL(p,BASE).href;
 const ASSETS=['./','index.html','style.css','app.js','market-intelligence.html','market-intelligence.js','research-intelligence.html','research-core.js','research-storage.js','research-ui.js','research-hypotheses.js','research-hypotheses-ui.js','logo.webp','manifest.json','icon-gold-192.png','icon-gold-512.png'];

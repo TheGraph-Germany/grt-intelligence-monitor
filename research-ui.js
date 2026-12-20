@@ -4,6 +4,31 @@ let reports=[],busy=true;
 const status=s=>el('research-status').textContent=s;
 const lock=v=>{busy=v;el('research-file').disabled=v;el('research-export').disabled=v};
 function add(parent,tag,text){const n=document.createElement(tag);n.textContent=text;parent.append(n);return n}
+// A direct Research entry must initialize the same offline shell as the dashboard.
+const offlineStatus=document.createElement('p');
+offlineStatus.id='research-offline-status';
+offlineStatus.setAttribute('role','status');
+offlineStatus.textContent='Offline-Start wird vorbereitet …';
+el('research-export').after(offlineStatus);
+function prepareResearchOffline(){
+ if(!('serviceWorker' in navigator)){offlineStatus.textContent='Offline-Start in diesem Browser nicht verfügbar.';return}
+ const sw=navigator.serviceWorker;
+ let deadline;
+ const ready=()=>{
+  if(!sw.controller)return false;
+  clearTimeout(deadline);
+  offlineStatus.textContent='Offline-Start vorbereitet.';
+  return true;
+ };
+ sw.addEventListener('controllerchange',ready);
+ if(ready())return;
+ deadline=setTimeout(()=>{if(!ready())offlineStatus.textContent='Offline-Start noch nicht bestätigt.'},30000);
+ sw.register('./sw.js').then(ready).catch(()=>{
+  clearTimeout(deadline);
+  if(!ready())offlineStatus.textContent='Offline-Start nicht verfügbar. Bitte online erneut laden.';
+ });
+}
+prepareResearchOffline();
 function sourceName(url,title){
  if(title)return title;
  const u=new URL(url),host=u.hostname,path=u.pathname.replace(/\/$/,'');
