@@ -116,3 +116,23 @@ test('V1.4.3 memory-only session expires and clears on logout or denial',async({
  denied=false;await start();await page.reload();await expect(page.locator('#research-status')).toContainText('Lokales Archiv geladen');await expect(page.locator('#research-session')).not.toBeChecked();await page.locator('#research-sync').click();await expect(page.locator('#research-status')).toContainText('Bitte READER_TOKEN');
  expect(await page.evaluate(()=>JSON.stringify([Object.entries(localStorage),Object.entries(sessionStorage)]))).not.toContain('synthetic-session-token');
 });
+
+test('mobile archive wraps long synthetic provenance without truncating data',async({page})=>{
+ const origin='Automation synthetic_'+ 'x'.repeat(160)+' / Run synthetic-'+ 'y'.repeat(72);
+ const report={id:'synthetic-overflow',revision:1,type:'fundamental',report_date:'2026-12-20',title:'SYNTHETIC WRAP TEST',body:'Synthetic fixture only',origin,sources:[]};
+ await page.goto('http://localhost:8765/research-intelligence.html');
+ await expect(page.locator('#research-status')).toContainText('Lokales Archiv geladen');
+ await page.locator('#research-file').setInputFiles({name:'synthetic-wrap.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify({schema_version:1,reports:[report]}))});
+ await expect(page.locator('#research-status')).toContainText('1 hinzugefügt');
+ const card=page.locator('#research-results details').first();
+ await card.locator('summary').click();
+ const provenance=card.locator(':scope > p').first();
+ await expect(provenance).toHaveText('Fundamental · Herkunft: '+origin);
+ for(const width of [320,393]){
+  await page.setViewportSize({width,height:873});
+  await expect(provenance).toHaveCSS('overflow-wrap','anywhere');
+  expect(await provenance.evaluate(e=>e.scrollWidth<=e.clientWidth+1)).toBe(true);
+  expect(await card.evaluate(e=>e.scrollWidth<=e.clientWidth+1)).toBe(true);
+ }
+ expect((await page.evaluate(()=>exportResearchBackup())).reports[0].origin).toBe(origin);
+});
