@@ -30,7 +30,7 @@ function render(){
  el('research-count').textContent=rows.length+(rows.length===1?' Berichtsversion gefunden':' Berichtsversionen gefunden')+' · '+reports.length+' gespeichert';
  const target=el('research-results');target.replaceChildren();
  for(const r of rows.slice(0,100)){
- const card=document.createElement('details');card.className='card';target.append(card);
+ const card=document.createElement('details');card.className='card';card.style.overflowWrap='anywhere';card.style.minWidth='0';target.append(card);
  add(card,'summary',r.report_date+' · '+r.title+' · V'+r.revision);
  add(card,'p',(r.type==='technical'?'Technisch':'Fundamental')+' · Herkunft: '+r.origin);
  renderReportBody(card,r.body);
