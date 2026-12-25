@@ -1,0 +1,34 @@
+name: Build isolated V1.2 RC test package
+on:
+  push:
+    branches: [grt-api-tester-v1]
+    paths: ['market-intelligence*', 'manifest.test.json', 'index.html', 'sw.js', '.github/workflows/market-rc.yml']
+permissions:
+  contents: read
+jobs:
+  package:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Assemble isolated test package
+        run: |
+          mkdir rc
+          cp index.html app.js style.css sw.js logo.webp icon-gold-192.png icon-gold-512.png market-intelligence.html market-intelligence.js rc/
+          cp manifest.test.json rc/manifest.json
+          python3 - <<'PY'
+          from pathlib import Path
+          for name in ('app.js','market-intelligence.js','sw.js','index.html'):
+              p=Path('rc')/name
+              s=p.read_text().replace('grt-intelligence','grt-rc1-research').replace('grt-market-intelligence','grt-rc1-market').replace("k.startsWith('grt-')","k.startsWith('grt-rc1-')").replace('grt-v1.2-dev','grt-rc1-cache').replace('V1.0','V1.2 RC1 TEST')
+              p.write_text(s)
+          PY
+          python3 tools/historical_probe.py
+          python3 tools/historical_archive.py
+          cp historical-archive.json rc/
+          node -e "const g=require('./rc/market-intelligence.js').parseArchive(require('./rc/historical-archive.json'));if(!g.size)process.exit(1);console.log([...g.keys()])"
+          printf '%s\n' 'TEST ONLY: serve on a separate HTTPS origin, never the production origin. Import historical-archive.json manually. No production deployment.' > rc/TEST-README.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: grt-v1.2-rc1-test
+          path: rc/
+          retention-days: 7

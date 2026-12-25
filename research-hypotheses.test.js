@@ -1,0 +1,10 @@
+const {test}=require('node:test');
+const assert=require('node:assert/strict');
+const {appendAssessment}=require('./research-hypotheses');
+const h={id:'synthetic-h',statement:'Synthetic hypothesis',assessments:[]};
+const a={at:'2026-12-11T12:00:00Z',status:'gestützt',reason:'Synthetic assessment',evidence:[{report_id:'synthetic-r',revision:1,direction:'support',note:'Synthetic evidence'}]};
+const reports=[{id:'synthetic-r',revision:1}];
+test('append preserves history',()=>{const first=appendAssessment(h,a,reports);const next=appendAssessment(first,{...a,at:'2026-12-12T12:00:00Z'},reports);assert.equal(first.assessments.length,1);assert.equal(next.assessments.length,2)});
+test('missing report rejected',()=>assert.throws(()=>appendAssessment(h,a,[])));
+test('unsupported status rejected',()=>assert.throws(()=>appendAssessment(h,{...a,evidence:[]},reports)));
+test('nonchronological assessment rejected',()=>assert.throws(()=>appendAssessment(appendAssessment(h,a,reports),a,reports)));
